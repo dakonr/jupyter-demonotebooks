@@ -434,6 +434,7 @@ def place_callouts(
         color = str(item.get("color", INK))
         weight = str(item.get("weight", "normal"))
         offsets = list(item.get("offsets", DEFAULT_OFFSETS))
+        fixed_at = item.get("at")  # optional absolute data position for the label
 
         # Measure the text once with a throwaway figure text.
         probe = fig.text(0.5, 0.5, text, fontsize=fs, fontweight=weight, linespacing=1.12)
@@ -441,12 +442,8 @@ def place_callouts(
         probe.remove()
         tw, th = bb.width, bb.height
         pad = 5.0
-        px, py = ax.transData.transform((x, y))
 
-        chosen: tuple[float, float] | None = None
-        for dx, dy in offsets:
-            anchor_x = px + dx * dpi / 72.0
-            anchor_y = py + dy * dpi / 72.0
+        def candidate_box(anchor_x: float, anchor_y: float) -> Bbox:
             if ha == "right":
                 x0 = anchor_x - tw - pad
             elif ha == "center":
@@ -459,19 +456,40 @@ def place_callouts(
                 y0 = anchor_y - pad
             else:
                 y0 = anchor_y - th / 2 - pad / 2
-            candidate = Bbox.from_extents(
-                x0, y0, x0 + tw + pad, y0 + th + pad
-            )
+            return Bbox.from_extents(x0, y0, x0 + tw + pad, y0 + th + pad)
+
+        def free(candidate: Bbox) -> bool:
             inside = (
                 candidate.x0 >= ax_bbox.x0
                 and candidate.y0 >= ax_bbox.y0
                 and candidate.x1 <= ax_bbox.x1
                 and candidate.y1 <= ax_bbox.y1
             )
-            if inside and not any(candidate.overlaps(b) for b in placed):
-                chosen = (dx, dy)
+            return inside and not any(candidate.overlaps(b) for b in placed)
+
+        chosen: tuple[float, float] | None = None
+        textcoords = "offset points"
+        if fixed_at is not None:
+            tx, ty = float(fixed_at[0]), float(fixed_at[1])
+            anchor_x, anchor_y = ax.transData.transform((tx, ty))
+            candidate = candidate_box(anchor_x, anchor_y)
+            if free(candidate):
+                chosen = (tx, ty)
+                textcoords = "data"
                 placed.append(candidate)
-                break
+
+        if chosen is None:
+            if fixed_at is not None:
+                print(f"  ! fixed label spot blocked for {entity}; using offsets")
+            px, py = ax.transData.transform((x, y))
+            for dx, dy in offsets:
+                anchor_x = px + dx * dpi / 72.0
+                anchor_y = py + dy * dpi / 72.0
+                candidate = candidate_box(anchor_x, anchor_y)
+                if free(candidate):
+                    chosen = (dx, dy)
+                    placed.append(candidate)
+                    break
 
         if chosen is None:
             chosen = tuple(offsets[0])
@@ -481,14 +499,14 @@ def place_callouts(
             text,
             xy=(x, y),
             xytext=chosen,
-            textcoords="offset points",
+            textcoords=textcoords,
             ha=ha,
             va=va,
             fontsize=fs,
             color=color,
             fontweight=weight,
             linespacing=1.12,
-            arrowprops=dict(arrowstyle="-", color=INK_SOFT, lw=0.75, shrinkA=2, shrinkB=4),
+            arrowprops=dict(arrowstyle="-", color=INK_SOFT, lw=0.6, alpha=0.55, shrinkA=2, shrinkB=4),
             bbox=dict(boxstyle="round,pad=0.22", fc=CARD, ec="none", alpha=0.92),
             zorder=30,
             clip_on=False,
@@ -500,66 +518,56 @@ def place_callouts(
 # ---------------------------------------------------------------------------
 
 HERO_ANNOTATIONS = [
+    # Labels sit in the empty area above the frontier curve and are connected
+    # to their points by leader lines, so they cover neither dots nor lines.
     {
         "entity": "GPT-6 Astra",
         "text": "GPT-6 Astra (2026)\n9,4 × 10²⁶ FLOP",
         "ha": "right",
+        "at": (2008, 4e26),
         "offsets": [(-14, -44), (-14, 30), (-40, 44), (14, -44), (14, 30), (-60, 0)],
         "weight": "bold",
-    },
-    {
-        "entity": "GPT-4.5",
-        "text": "GPT-4.5 (2025)",
-        "ha": "right",
-        "offsets": [(-105, -15), (-110, -14), (-90, 0), (-50, 0), (-20, 28), (-20, -36), (18, 28)],
     },
     {
         "entity": "GPT-4 (Mar 2023)",
         "text": "GPT-4 (2023)",
         "ha": "right",
+        "at": (2006, 1.2e25),
         "offsets": [(-22, 38), (-22, -38), (18, 38), (18, -38), (-50, 0)],
     },
     {
         "entity": "GPT-3 175B (davinci)",
         "text": "GPT-3 (2020)",
-        "ha": "left",
+        "ha": "right",
+        "at": (2004, 2e23),
         "offsets": [(20, 30), (20, -32), (-20, 30), (-20, -32), (44, 0)],
-    },
-    {
-        "entity": "AlphaFold 2",
-        "text": "AlphaFold 2 (2020)",
-        "ha": "left",
-        "offsets": [(24, -30), (24, 30), (-24, -30), (-24, 30), (50, 0)],
     },
     {
         "entity": "Transformer (2017)",
         "text": "Transformer (2017)",
-        "ha": "left",
+        "ha": "right",
+        "at": (2001, 2e19),
         "offsets": [(22, -28), (22, 28), (-22, -28), (-22, 28), (46, 0)],
     },
     {
         "entity": "AlphaGo Lee",
         "text": "AlphaGo Lee (2016)",
         "ha": "right",
+        "at": (1997, 2e21),
         "offsets": [(-22, -32), (-22, 32), (20, -32), (20, 32), (-50, 0)],
     },
     {
         "entity": "AlexNet",
         "text": "AlexNet (2012)",
         "ha": "right",
+        "at": (1993, 2e16),
         "offsets": [(-20, 30), (-20, -32), (18, 30), (18, -32), (-48, 0)],
-    },
-    {
-        "entity": "LeNet-5",
-        "text": "LeNet-5 (1998)",
-        "ha": "right",
-        "offsets": [(-18, 26), (-18, -30), (18, 26), (18, -30), (-46, 0)],
     },
     {
         "entity": "Perceptron Mark I",
         "text": "Perceptron Mark I (1957)",
         "ha": "left",
-        "offsets": [(18, 26), (18, -30), (-18, 26), (-18, -30), (44, 0)],
+        "offsets": [(18, 42), (18, 34), (-18, 42), (18, -30), (44, 0)],
     },
     {
         "entity": "Theseus",
@@ -578,22 +586,28 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     ax.set_xlim(1947, 2029)
     setup_log_y(ax, (1.0, 3.0e27), fontsize=11.0 * fs)
 
-    # Era bands and labels
+    # Era bands in the plot; labels in a slim strip just above it so the busy
+    # upper-right corner stays clear for the 2020s data and its callouts.
     eras = [
         (1947, 2012, None, "FRÜHE NETZE"),
         (2012, 2017, TEAL, "DEEP LEARNING"),
         (2017, 2022, GOLD, "TRANSFORMER"),
         (2022, 2029, CORAL, "FRONTIER-LLMs"),
     ]
+    fig = ax.figure
+    ax_pos = ax.get_position()
+    era_y = (ax_pos.y1 * fig.bbox.height + 14) / fig.bbox.height
     for start, end, colour, label in eras:
         if colour is not None:
             ax.axvspan(start, end, color=colour, alpha=0.045, zorder=0, lw=0)
-        ax.text(
-            (start + end) / 2,
-            2.15e27,
+        x_display, _ = ax.transData.transform(((start + end) / 2, 1.0))
+        fig.text(
+            x_display / fig.bbox.width,
+            era_y,
             label,
+            transform=fig.transFigure,
             ha="center",
-            va="top",
+            va="bottom",
             fontsize=8.6 * fs,
             color=MUTED,
             fontweight="bold",
@@ -702,7 +716,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         ax,
         ax.figure,
         HERO_ANNOTATIONS,
-        blocked=((0.0, 0.80, 0.38, 0.20), (0.77, 0.0, 0.23, 0.21), (0.0, 0.965, 1.0, 0.035)),
+        blocked=((0.0, 0.80, 0.38, 0.20), (0.77, 0.0, 0.23, 0.21)),
         fontsize=10.2 * fs,
     )
 
@@ -1167,7 +1181,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         subtitle_size=13.0,
     )
 
-    hero_ax = axes_from_card(fig, HERO_CARD, left=1.35, right=0.35, bottom=0.85, top=1.58)
+    hero_ax = axes_from_card(fig, HERO_CARD, left=1.35, right=0.35, bottom=0.85, top=1.95)
     top_ax = axes_from_card(fig, TOP15_CARD, left=3.05, right=0.55, bottom=0.95, top=1.48)
     dist_ax = axes_from_card(fig, DIST_CARD, left=1.30, right=0.45, bottom=0.80, top=1.42)
     trans_ax = axes_from_card(fig, TRANS_CARD, left=1.05, right=0.45, bottom=0.90, top=1.42)
@@ -1353,7 +1367,7 @@ def main() -> None:
                 left=1.35,
                 right=0.35,
                 bottom=0.85,
-                top=1.58,
+                top=1.95,
             ),
             dict(
                 filename="02_top15",
