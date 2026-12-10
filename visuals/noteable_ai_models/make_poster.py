@@ -1,0 +1,1431 @@
+#!/usr/bin/env python3
+"""
+A1-landscape poster: "Die Rechenleistung, die KI groß machte"
+
+Reads the Our World in Data / Epoch AI CSV next to this script and writes:
+
+    poster/poster_a1_landscape.pdf   (vector, print master)
+    poster/poster_a1_landscape.png   (raster preview)
+    poster/panels/01_frontier.{pdf,png}
+    poster/panels/02_top15.{pdf,png}
+    poster/panels/03_verteilung.{pdf,png}
+    poster/panels/04_transparenz.{pdf,png}
+
+Run:
+    python make_poster.py                 # poster + panels
+    python make_poster.py --only poster   # only the composed poster
+    python make_poster.py --dpi 300       # larger PNG preview
+
+Only matplotlib, pandas and numpy are required.
+"""
+
+from __future__ import annotations
+
+import argparse
+import textwrap
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Rectangle
+from matplotlib.text import Text
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
+from matplotlib.transforms import Bbox
+
+# ---------------------------------------------------------------------------
+# Canvas & style
+# ---------------------------------------------------------------------------
+
+MM_PER_INCH = 25.4
+A1_LANDSCAPE_MM = (841.0, 594.0)
+W = A1_LANDSCAPE_MM[0] / MM_PER_INCH  # 33.11 in
+H = A1_LANDSCAPE_MM[1] / MM_PER_INCH  # 23.39 in
+
+PAPER = "#F5F0E6"
+CARD = "#FCF9F3"
+INK = "#14213D"
+INK_SOFT = "#46506B"
+MUTED = "#8A8F9C"
+RULE = "#DDD3C2"
+GRID = "#E4DCCD"
+CORAL = "#D9552B"
+CORAL_SOFT = "#EBA58E"
+TEAL = "#2A9D8F"
+GOLD = "#D9A441"
+SLATE = "#62708F"
+SLATE_LIGHT = "#C3C9D6"
+
+FONT = "Helvetica Neue"
+
+plt.rcParams.update(
+    {
+        "font.family": FONT,
+        "font.size": 12,
+        "axes.unicode_minus": False,
+        "mathtext.fontset": "custom",
+        "mathtext.rm": FONT,
+        "mathtext.it": f"{FONT}:italic",
+        "mathtext.bf": f"{FONT}:bold",
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+        "savefig.facecolor": PAPER,
+        "figure.facecolor": PAPER,
+    }
+)
+
+DATA_FILE = Path(__file__).resolve().parent / "computation-used-to-train-notable-ai-models.csv"
+OUT_DIR = Path(__file__).resolve().parent / "poster"
+PANEL_DIR = OUT_DIR / "panels"
+
+# ---------------------------------------------------------------------------
+# Small formatting helpers
+# ---------------------------------------------------------------------------
+
+
+def fmt_de(value: float, decimals: int = 1) -> str:
+    """German number formatting: 1234.5 -> '1.234,5'."""
+    s = f"{value:,.{decimals}f}"
+    return s.replace(",", "\u00a0").replace(".", ",").replace("\u00a0", ".")
+
+
+def sci(value: float, decimals: int = 1) -> str:
+    """Mathtext scientific notation with German decimal comma."""
+    exponent = int(np.floor(np.log10(value)))
+    mantissa = value / 10**exponent
+    m = f"{mantissa:.{decimals}f}".replace(".", "{,}")
+    return rf"${m}\times10^{{{exponent}}}$"
+
+
+def log_tick(value: float, _pos: int | None = None) -> str:
+    if value <= 0:
+        return ""
+    exponent = int(round(np.log10(value)))
+    if not np.isclose(value, float(10**exponent)):
+        return ""
+    return rf"$10^{{{exponent}}}$"
+
+
+def wrap(text: str, width_in: float, fontsize: float, factor: float = 0.52) -> str:
+    """Conservative character-based wrapping for Helvetica-like fonts."""
+    chars = max(18, int(width_in / (factor * fontsize / 72.0)))
+    return textwrap.fill(text, width=chars)
+
+
+# ---------------------------------------------------------------------------
+# Data
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Context:
+    df: pd.DataFrame
+    records: pd.DataFrame
+    slope: float
+    intercept: float
+    r2: float
+    doubling_months: float
+    decade_stats: dict[int, dict[str, float]]
+    reporting_bins: list[dict[str, object]]
+
+
+def load_data(path: Path) -> Context:
+    df = pd.read_csv(path, parse_dates=["Day"])
+    df = df.rename(columns={"Training computation": "compute"})
+    df["compute"] = pd.to_numeric(df["compute"], errors="coerce")
+    df = df.dropna(subset=["Day", "compute"]).copy()
+    df["reported"] = df["Source of training compute"].str.startswith("Reported")
+    df["year"] = df["Day"].dt.year
+    df["decade"] = (df["year"] // 10) * 10
+    df = df.sort_values("Day").reset_index(drop=True)
+
+    df["frontier"] = df["compute"].cummax()
+    previous = df["compute"].cummax().shift(1).fillna(-np.inf)
+    records = df[df["compute"] > previous].copy()
+
+    modern = df[df["Day"] >= pd.Timestamp("2010-01-01")].copy()
+    x = (modern["Day"] - pd.Timestamp("2010-01-01")).dt.days / 365.25
+    y = np.log10(modern["frontier"].to_numpy())
+    slope, intercept = np.polyfit(x.to_numpy(), y, 1)
+    fitted = slope * x.to_numpy() + intercept
+    r2 = 1 - ((y - fitted) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+    doubling_months = 12 * np.log10(2) / slope
+
+    decade_stats: dict[int, dict[str, float]] = {}
+    for decade in range(1950, 2030, 10):
+        g = df[df["decade"] == decade]
+        if g.empty:
+            continue
+        decade_stats[decade] = {
+            "n": len(g),
+            "p10": g["compute"].quantile(0.10),
+            "p25": g["compute"].quantile(0.25),
+            "median": g["compute"].median(),
+            "p75": g["compute"].quantile(0.75),
+            "p90": g["compute"].quantile(0.90),
+        }
+
+    bin_specs = [
+        ("bis 2014", df["Day"] < pd.Timestamp("2015-01-01")),
+        ("2015–19", (df["Day"] >= "2015-01-01") & (df["Day"] < "2020-01-01")),
+        ("2020–24", (df["Day"] >= "2020-01-01") & (df["Day"] < "2025-01-01")),
+        ("2025–26", df["Day"] >= pd.Timestamp("2025-01-01")),
+    ]
+    reporting_bins: list[dict[str, object]] = []
+    for label, mask in bin_specs:
+        g = df[mask]
+        n = len(g)
+        reported = int(g["reported"].sum())
+        reporting_bins.append(
+            {
+                "label": label,
+                "n": n,
+                "reported": reported,
+                "pct": 100.0 * reported / n if n else 0.0,
+            }
+        )
+
+    return Context(
+        df=df,
+        records=records,
+        slope=float(slope),
+        intercept=float(intercept),
+        r2=float(r2),
+        doubling_months=float(doubling_months),
+        decade_stats=decade_stats,
+        reporting_bins=reporting_bins,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Layout helpers
+# ---------------------------------------------------------------------------
+
+
+def new_figure(width_in: float = W, height_in: float = H) -> plt.Figure:
+    fig = plt.figure(figsize=(width_in, height_in), facecolor=PAPER)
+    return fig
+
+
+def add_card(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
+    """Draw a subtle paper card and a short coral rule at its top edge."""
+    fw, fh = fig.get_figwidth(), fig.get_figheight()
+    x, y, w, h = rect
+    fig.patches.append(
+        Rectangle(
+            (x / fw, y / fh),
+            w / fw,
+            h / fh,
+            transform=fig.transFigure,
+            facecolor=CARD,
+            edgecolor=RULE,
+            linewidth=0.6,
+            zorder=-100,
+        )
+    )
+    fig.add_artist(
+        Line2D(
+            [x / fw, (x + min(1.35, 0.22 * w)) / fw],
+            [(y + h) / fh, (y + h) / fh],
+            transform=fig.transFigure,
+            color=CORAL,
+            linewidth=2.6,
+            solid_capstyle="butt",
+            zorder=-90,
+        )
+    )
+
+
+def axes_from_card(
+    fig: plt.Figure,
+    card: tuple[float, float, float, float],
+    *,
+    left: float,
+    right: float,
+    bottom: float,
+    top: float,
+) -> plt.Axes:
+    fw, fh = fig.get_figwidth(), fig.get_figheight()
+    x, y, w, h = card
+    return fig.add_axes(
+        [
+            (x + left) / fw,
+            (y + bottom) / fh,
+            (w - left - right) / fw,
+            (h - bottom - top) / fh,
+        ]
+    )
+
+
+def estimate_text_width(text: str, fontsize: float, factor: float = 0.56) -> float:
+    longest = max(text.split("\n"), key=len)
+    return len(longest) * factor * fontsize / 72.0
+
+
+def fit_fontsize(text: str, width_in: float, size: float, floor: float = 10.0) -> float:
+    while estimate_text_width(text, size) > width_in and size > floor:
+        size -= 0.5
+    return size
+
+
+def draw_panel_header(
+    fig: plt.Figure,
+    card: tuple[float, float, float, float],
+    kicker: str,
+    title: str,
+    subtitle: str,
+    *,
+    title_size: float = 24.0,
+    subtitle_size: float = 11.5,
+) -> float:
+    """Draw kicker/title/subtitle at the top of a card. Returns subtitle bottom (inches)."""
+    fw, fh = fig.get_figwidth(), fig.get_figheight()
+    x, y, w, h = card
+    top = y + h
+
+    title_size = fit_fontsize(title, w * 0.98, title_size, floor=15.0)
+    subtitle_size = min(subtitle_size, fit_fontsize(subtitle, w * 0.98, subtitle_size, floor=8.0))
+
+    fig.text(
+        x / fw,
+        (top - 0.10) / fh,
+        kicker,
+        va="top",
+        ha="left",
+        fontsize=11.0,
+        color=CORAL,
+        fontweight="bold",
+    )
+    fig.text(
+        x / fw,
+        (top - 0.37) / fh,
+        title,
+        va="top",
+        ha="left",
+        fontsize=title_size,
+        color=INK,
+        fontweight="bold",
+    )
+    title_height = title_size / 72.0 * 1.12
+    subtitle_top = top - 0.37 - title_height - 0.08
+    fig.text(
+        x / fw,
+        subtitle_top / fh,
+        subtitle,
+        va="top",
+        ha="left",
+        fontsize=subtitle_size,
+        color=INK_SOFT,
+        linespacing=1.28,
+    )
+    n_lines = subtitle.count("\n") + 1
+    return subtitle_top - n_lines * subtitle_size / 72.0 * 1.28
+
+
+def style_axes(ax: plt.Axes, *, grid_axis: str = "y", fontsize: float = 11.0) -> None:
+    ax.set_facecolor("none")
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.tick_params(
+        axis="both",
+        which="major",
+        labelsize=fontsize,
+        colors=INK_SOFT,
+        length=0,
+        pad=6,
+    )
+    ax.tick_params(axis="both", which="minor", length=0)
+    ax.grid(axis=grid_axis, which="major", color=GRID, linewidth=0.8, alpha=0.95)
+    ax.set_axisbelow(True)
+
+
+def setup_log_y(
+    ax: plt.Axes,
+    ylim: tuple[float, float],
+    *,
+    major_exponents: tuple[int, ...] = (0, 5, 10, 15, 20, 25),
+    fontsize: float = 11.0,
+) -> None:
+    ax.set_yscale("log")
+    ax.set_ylim(*ylim)
+    major = [10.0**e for e in major_exponents]
+    ax.yaxis.set_major_locator(FixedLocator(major))
+    ax.yaxis.set_major_formatter(FuncFormatter(log_tick))
+    minor = [10.0**e for e in range(0, 28) if e not in major_exponents]
+    ax.yaxis.set_minor_locator(FixedLocator(minor))
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.tick_params(axis="y", which="minor", length=2.5, color=GRID, width=0.8)
+    style_axes(ax, grid_axis="y", fontsize=fontsize)
+
+
+def block_from_axes_fraction(ax: plt.Axes, frac: tuple[float, float, float, float]):
+    bb = ax.get_window_extent()
+    x0, y0, w, h = frac
+    return Bbox.from_extents(
+        bb.x0 + x0 * bb.width,
+        bb.y0 + y0 * bb.height,
+        bb.x0 + (x0 + w) * bb.width,
+        bb.y0 + (y0 + h) * bb.height,
+    )
+
+
+DEFAULT_OFFSETS = [
+    (16, 18),
+    (16, -26),
+    (-16, 18),
+    (-16, -26),
+    (30, 38),
+    (-30, 38),
+    (30, -42),
+    (-30, -42),
+    (52, 0),
+    (-52, 0),
+    (0, 40),
+    (0, -44),
+    (64, 22),
+    (-64, 22),
+]
+
+
+def place_callouts(
+    ax: plt.Axes,
+    fig: plt.Figure,
+    items: list[dict[str, object]],
+    *,
+    blocked: tuple[tuple[float, float, float, float], ...] = (),
+    fontsize: float = 10.5,
+) -> None:
+    """Place annotations without letting their text boxes collide.
+
+    Each item is looked up by exact Entity name and needs ``text`` plus an
+    optional list of ``offsets`` and ``ha``/``va``. Candidate positions are
+    tried in order; a simple bounding-box test picks the first free one.
+    """
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    ax_bbox = ax.get_window_extent(renderer).expanded(1.005, 1.005)
+    dpi = fig.dpi
+    placed: list[Bbox] = [
+        block_from_axes_fraction(ax, frac) for frac in blocked
+    ]
+
+    for item in items:
+        entity = str(item["entity"])
+        row = ax._poster_df[ax._poster_df["Entity"] == entity]  # type: ignore[attr-defined]
+        if row.empty:
+            print(f"  ! annotation target not found: {entity}")
+            continue
+        x = float(row.iloc[0]["Day"].year) + float(row.iloc[0]["Day"].dayofyear) / 366.0
+        y = float(row.iloc[0]["compute"])
+        text = str(item["text"])
+        ha = str(item.get("ha", "left"))
+        va = str(item.get("va", "center"))
+        fs = float(item.get("fontsize", fontsize))
+        color = str(item.get("color", INK))
+        weight = str(item.get("weight", "normal"))
+        offsets = list(item.get("offsets", DEFAULT_OFFSETS))
+
+        # Measure the text once with a throwaway figure text.
+        probe = fig.text(0.5, 0.5, text, fontsize=fs, fontweight=weight, linespacing=1.12)
+        bb = probe.get_window_extent(renderer)
+        probe.remove()
+        tw, th = bb.width, bb.height
+        pad = 5.0
+        px, py = ax.transData.transform((x, y))
+
+        chosen: tuple[float, float] | None = None
+        for dx, dy in offsets:
+            anchor_x = px + dx * dpi / 72.0
+            anchor_y = py + dy * dpi / 72.0
+            if ha == "right":
+                x0 = anchor_x - tw - pad
+            elif ha == "center":
+                x0 = anchor_x - tw / 2 - pad / 2
+            else:
+                x0 = anchor_x - pad
+            if va == "top":
+                y0 = anchor_y - th - pad
+            elif va == "bottom":
+                y0 = anchor_y - pad
+            else:
+                y0 = anchor_y - th / 2 - pad / 2
+            candidate = Bbox.from_extents(
+                x0, y0, x0 + tw + pad, y0 + th + pad
+            )
+            inside = (
+                candidate.x0 >= ax_bbox.x0
+                and candidate.y0 >= ax_bbox.y0
+                and candidate.x1 <= ax_bbox.x1
+                and candidate.y1 <= ax_bbox.y1
+            )
+            if inside and not any(candidate.overlaps(b) for b in placed):
+                chosen = (dx, dy)
+                placed.append(candidate)
+                break
+
+        if chosen is None:
+            chosen = tuple(offsets[0])
+            print(f"  ! no free spot for {entity}; using preferred offset")
+
+        ax.annotate(
+            text,
+            xy=(x, y),
+            xytext=chosen,
+            textcoords="offset points",
+            ha=ha,
+            va=va,
+            fontsize=fs,
+            color=color,
+            fontweight=weight,
+            linespacing=1.12,
+            arrowprops=dict(arrowstyle="-", color=INK_SOFT, lw=0.75, shrinkA=2, shrinkB=4),
+            bbox=dict(boxstyle="round,pad=0.22", fc=CARD, ec="none", alpha=0.92),
+            zorder=30,
+            clip_on=False,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Panel 1: frontier scatter
+# ---------------------------------------------------------------------------
+
+HERO_ANNOTATIONS = [
+    {
+        "entity": "GPT-6 Astra",
+        "text": "GPT-6 Astra (2026)\n9,4 × 10²⁶ FLOP",
+        "ha": "right",
+        "offsets": [(-14, -44), (-14, 30), (-40, 44), (14, -44), (14, 30), (-60, 0)],
+        "weight": "bold",
+    },
+    {
+        "entity": "GPT-4.5",
+        "text": "GPT-4.5 (2025)",
+        "ha": "right",
+        "offsets": [(-105, -15), (-110, -14), (-90, 0), (-50, 0), (-20, 28), (-20, -36), (18, 28)],
+    },
+    {
+        "entity": "GPT-4 (Mar 2023)",
+        "text": "GPT-4 (2023)",
+        "ha": "right",
+        "offsets": [(-22, 38), (-22, -38), (18, 38), (18, -38), (-50, 0)],
+    },
+    {
+        "entity": "GPT-3 175B (davinci)",
+        "text": "GPT-3 (2020)",
+        "ha": "left",
+        "offsets": [(20, 30), (20, -32), (-20, 30), (-20, -32), (44, 0)],
+    },
+    {
+        "entity": "AlphaFold 2",
+        "text": "AlphaFold 2 (2020)",
+        "ha": "left",
+        "offsets": [(24, -30), (24, 30), (-24, -30), (-24, 30), (50, 0)],
+    },
+    {
+        "entity": "Transformer (2017)",
+        "text": "Transformer (2017)",
+        "ha": "left",
+        "offsets": [(22, -28), (22, 28), (-22, -28), (-22, 28), (46, 0)],
+    },
+    {
+        "entity": "AlphaGo Lee",
+        "text": "AlphaGo Lee (2016)",
+        "ha": "right",
+        "offsets": [(-22, -32), (-22, 32), (20, -32), (20, 32), (-50, 0)],
+    },
+    {
+        "entity": "AlexNet",
+        "text": "AlexNet (2012)",
+        "ha": "right",
+        "offsets": [(-20, 30), (-20, -32), (18, 30), (18, -32), (-48, 0)],
+    },
+    {
+        "entity": "LeNet-5",
+        "text": "LeNet-5 (1998)",
+        "ha": "right",
+        "offsets": [(-18, 26), (-18, -30), (18, 26), (18, -30), (-46, 0)],
+    },
+    {
+        "entity": "Perceptron Mark I",
+        "text": "Perceptron Mark I (1957)",
+        "ha": "left",
+        "offsets": [(18, 26), (18, -30), (-18, 26), (-18, -30), (44, 0)],
+    },
+    {
+        "entity": "Theseus",
+        "text": "Theseus (1950)\n40 FLOP",
+        "ha": "left",
+        "offsets": [(18, 18), (18, -28), (-18, 18), (44, 0), (-18, -28)],
+        "weight": "bold",
+    },
+]
+
+
+def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
+    df = ctx.df
+    ax._poster_df = df  # used by place_callouts
+
+    ax.set_xlim(1947, 2029)
+    setup_log_y(ax, (1.0, 3.0e27), fontsize=11.0 * fs)
+
+    # Era bands and labels
+    eras = [
+        (1947, 2012, None, "FRÜHE NETZE"),
+        (2012, 2017, TEAL, "DEEP LEARNING"),
+        (2017, 2022, GOLD, "TRANSFORMER"),
+        (2022, 2029, CORAL, "FRONTIER-LLMs"),
+    ]
+    for start, end, colour, label in eras:
+        if colour is not None:
+            ax.axvspan(start, end, color=colour, alpha=0.045, zorder=0, lw=0)
+        ax.text(
+            (start + end) / 2,
+            2.15e27,
+            label,
+            ha="center",
+            va="top",
+            fontsize=8.6 * fs,
+            color=MUTED,
+            fontweight="bold",
+            zorder=6,
+        )
+    for year in (2012, 2017, 2022):
+        ax.axvline(year, color=RULE, lw=0.8, ls=(0, (4, 4)), zorder=1)
+
+    # Dots
+    estimated = df[~df["reported"]]
+    reported = df[df["reported"]]
+    ax.scatter(
+        estimated["Day"],
+        estimated["compute"],
+        s=21 * fs,
+        color=SLATE,
+        alpha=0.30,
+        linewidths=0,
+        zorder=2,
+    )
+    ax.scatter(
+        reported["Day"],
+        reported["compute"],
+        s=44 * fs,
+        color=CORAL,
+        alpha=0.92,
+        edgecolors=CARD,
+        linewidths=0.6,
+        zorder=4,
+    )
+
+    # Frontier (step) with a light halo, plus record markers
+    ax.step(df["Day"], df["frontier"], where="post", color=CARD, lw=4.8, zorder=3.5)
+    ax.step(df["Day"], df["frontier"], where="post", color=INK, lw=2.2, zorder=4)
+    ax.scatter(
+        ctx.records["Day"],
+        ctx.records["compute"],
+        s=12 * fs,
+        color=INK,
+        zorder=5,
+        linewidths=0,
+    )
+
+    # Exponential fit since 2010
+    years = np.linspace(2010, 2027.2, 120)
+    fit_values = 10 ** (ctx.intercept + ctx.slope * (years - 2010))
+    ax.plot(years, fit_values, color=TEAL, lw=2.3, ls=(0, (5, 3)), zorder=5)
+
+    # Doubling-time callout in the empty upper-left area
+    callout = (
+        "Seit 2010: ×2 alle ~6 Monate\n"
+        rf"Exponentieller Trend der Frontier ($R^2 = 0{{,}}98$)"
+    )
+    ax.text(
+        0.015,
+        0.905,
+        callout,
+        transform=ax.transAxes,
+        ha="left",
+        va="top",
+        fontsize=10.8 * fs,
+        color=INK,
+        linespacing=1.35,
+        bbox=dict(boxstyle="round,pad=0.55", fc=CARD, ec=RULE, lw=0.6, alpha=0.96),
+        zorder=25,
+    )
+    ax.plot(
+        [0.018, 0.052],
+        [0.965, 0.965],
+        transform=ax.transAxes,
+        color=TEAL,
+        lw=2.3,
+        ls=(0, (5, 3)),
+        clip_on=False,
+        zorder=26,
+    )
+
+    # Legend in the empty lower-right corner
+    handles = [
+        Line2D([], [], marker="o", linestyle="", color=CORAL, markersize=6.5,
+               label="Vom Entwickler berichtet"),
+        Line2D([], [], marker="o", linestyle="", color=SLATE, markersize=6.5,
+               alpha=0.55, label="Von Epoch AI geschätzt"),
+        Line2D([], [], color=INK, lw=2.0, label="Frontier: größtes Modell bis dato"),
+        Line2D([], [], color=TEAL, lw=2.0, ls=(0, (5, 3)), label="Exponentieller Trend ab 2010"),
+    ]
+    ax.legend(
+        handles=handles,
+        loc="lower right",
+        bbox_to_anchor=(0.995, 0.02),
+        frameon=True,
+        facecolor=CARD,
+        edgecolor=RULE,
+        framealpha=0.96,
+        fontsize=9.8 * fs,
+        handlelength=1.9,
+        labelspacing=0.75,
+        borderpad=0.9,
+    )
+
+    ax.set_ylabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=11.0 * fs, color=INK_SOFT, labelpad=12)
+    ax.set_xticks(range(1950, 2030, 10))
+    ax.set_xticklabels([str(y) for y in range(1950, 2030, 10)])
+
+    place_callouts(
+        ax,
+        ax.figure,
+        HERO_ANNOTATIONS,
+        blocked=((0.0, 0.80, 0.38, 0.20), (0.77, 0.0, 0.23, 0.21), (0.0, 0.965, 1.0, 0.035)),
+        fontsize=10.2 * fs,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Panel 2: top 15 training runs
+# ---------------------------------------------------------------------------
+
+
+def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
+    top = ctx.df.nlargest(15, "compute").reset_index(drop=True)
+    y = np.arange(len(top))
+    xmin, xmax = 1.0e24, 3.0e27
+
+    colours = [CORAL if reported else SLATE for reported in top["reported"]]
+    ax.barh(y, top["compute"] - xmin, left=xmin, height=0.62, color=colours, zorder=3)
+    ax.set_xscale("log")
+    ax.set_xlim(xmin, xmax)
+    ax.set_ylim(len(top) - 0.35, -1.55)
+    ax.set_yticks(y)
+    ax.set_yticklabels(top["Entity"].tolist(), fontsize=10.8 * fs)
+    for tick, reported in zip(ax.get_yticklabels(), top["reported"]):
+        tick.set_color(CORAL if reported else INK)
+        tick.set_fontweight("bold" if reported else "normal")
+    ax.tick_params(axis="y", pad=10)
+
+    for yi, value in zip(y, top["compute"]):
+        ax.text(
+            value * 1.09,
+            yi,
+            sci(value),
+            va="center",
+            ha="left",
+            fontsize=9.8 * fs,
+            color=INK_SOFT,
+            zorder=5,
+        )
+
+    ax.xaxis.set_major_locator(FixedLocator([1e24, 1e25, 1e26, 1e27]))
+    ax.xaxis.set_major_formatter(FuncFormatter(log_tick))
+    ax.minorticks_off()
+    style_axes(ax, grid_axis="x", fontsize=10.2 * fs)
+    ax.set_xlabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
+
+    ax.legend(
+        handles=[Patch(facecolor=CORAL), Patch(facecolor=SLATE)],
+        labels=["berichtet", "geschätzt"],
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+        ncol=2,
+        frameon=False,
+        fontsize=9.6 * fs,
+        handlelength=1.0,
+        handleheight=0.9,
+        columnspacing=1.6,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Panel 3: distribution by decade
+# ---------------------------------------------------------------------------
+
+
+def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
+    decades = sorted(ctx.decade_stats)
+    x = np.arange(len(decades))
+    rng = np.random.default_rng(7)
+
+    setup_log_y(ax, (1.0, 3.0e27), fontsize=10.6 * fs)
+    ax.set_xlim(-0.65, len(decades) - 0.35)
+
+    for xi, decade in zip(x, decades):
+        g = ctx.df[ctx.df["decade"] == decade]
+        est = g[~g["reported"]]
+        rep = g[g["reported"]]
+        ax.scatter(
+            xi + rng.uniform(-0.29, 0.29, len(est)),
+            est["compute"],
+            s=15 * fs,
+            color=SLATE,
+            alpha=0.24,
+            linewidths=0,
+            zorder=2,
+        )
+        if len(rep):
+            ax.scatter(
+                xi + rng.uniform(-0.25, 0.25, len(rep)),
+                rep["compute"],
+                s=27 * fs,
+                color=CORAL,
+                alpha=0.80,
+                linewidths=0,
+                zorder=4,
+            )
+        s = ctx.decade_stats[decade]
+        ax.vlines(xi, s["p10"], s["p90"], color=INK, alpha=0.20, lw=2.6, zorder=3)
+        ax.vlines(xi, s["p25"], s["p75"], color=INK, alpha=0.55, lw=7.0, zorder=4)
+        ax.scatter(
+            xi,
+            s["median"],
+            s=36 * fs,
+            color=CORAL,
+            edgecolors=CARD,
+            linewidths=0.9,
+            zorder=6,
+        )
+        ax.text(
+            xi,
+            1.85e27,
+            f"n = {int(s['n'])}",
+            ha="center",
+            va="top",
+            fontsize=8.6 * fs,
+            color=MUTED,
+            zorder=6,
+        )
+
+    # Direct median labels for the two decades used in the headline
+    for decade, text, offset in [
+        (1980, sci(ctx.decade_stats[1980]["median"]), (-10, 18)),
+        (2020, sci(ctx.decade_stats[2020]["median"]), (-12, 14)),
+    ]:
+        xi = decades.index(decade)
+        ax.annotate(
+            text,
+            xy=(xi, ctx.decade_stats[decade]["median"]),
+            xytext=offset,
+            textcoords="offset points",
+            ha="right",
+            va="center",
+            fontsize=9.8 * fs,
+            color=INK,
+            fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.2", fc=CARD, ec="none", alpha=0.92),
+            zorder=10,
+        )
+
+    ratio = ctx.decade_stats[2020]["median"] / ctx.decade_stats[1980]["median"]
+    ax.text(
+        0.985,
+        0.035,
+        f"Median 1980er bis 2020er:\n×{fmt_de(ratio / 1e12, 1)} Billionen mehr Rechenleistung",
+        transform=ax.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=10.0 * fs,
+        color=INK,
+        linespacing=1.35,
+        bbox=dict(boxstyle="round,pad=0.5", fc=CARD, ec=RULE, lw=0.6, alpha=0.96),
+        zorder=20,
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{d}er" for d in decades], fontsize=10.2 * fs)
+    ax.set_ylabel("Trainings-Compute (FLOP, log)", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
+
+
+# ---------------------------------------------------------------------------
+# Panel 4: reporting transparency
+# ---------------------------------------------------------------------------
+
+
+def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
+    bins = ctx.reporting_bins
+    x = np.arange(len(bins))
+    pct = np.array([float(b["pct"]) for b in bins])
+    n = np.array([int(b["n"]) for b in bins])
+
+    ax.set_ylim(0, 121)
+    ax.set_xlim(-0.6, len(bins) - 0.4)
+    estimated = 100.0 - pct
+    ax.bar(x, estimated, width=0.56, color=SLATE_LIGHT, edgecolor=CARD, linewidth=1.6, zorder=3)
+    ax.bar(
+        x,
+        pct,
+        bottom=estimated,
+        width=0.56,
+        color=CORAL,
+        edgecolor=CARD,
+        linewidth=1.6,
+        zorder=4,
+    )
+
+    for xi, value in zip(x, pct):
+        label = "0 %" if value == 0 else f"{value:.1f} %".replace(".", ",")
+        ax.text(
+            xi,
+            103.5,
+            label,
+            ha="center",
+            va="bottom",
+            fontsize=12.5 * fs,
+            color=CORAL if value > 0 else MUTED,
+            fontweight="bold",
+            zorder=6,
+        )
+
+    # Overall average reference line
+    overall = 100.0 * ctx.df["reported"].mean()
+    ax.axhline(overall, color=CORAL, lw=1.1, ls=(0, (4, 3)), alpha=0.55, zorder=2)
+    ax.text(
+        -0.52,
+        overall + 3.0,
+        f"Gesamt: {fmt_de(overall, 1)} %",
+        ha="left",
+        va="bottom",
+        fontsize=9.0 * fs,
+        color=CORAL,
+        zorder=6,
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(
+        [f"{b['label']}\nn = {int(b['n'])}" for b in bins],
+        fontsize=10.2 * fs,
+    )
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.set_yticklabels([f"{v} %" for v in [0, 25, 50, 75, 100]], fontsize=10.2 * fs)
+    ax.set_ylabel("Anteil der Modelle", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
+    style_axes(ax, grid_axis="y", fontsize=10.2 * fs)
+
+    ax.legend(
+        handles=[Patch(facecolor=CORAL), Patch(facecolor=SLATE_LIGHT)],
+        labels=["berichtet", "geschätzt"],
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+        ncol=2,
+        frameon=False,
+        fontsize=9.6 * fs,
+        handlelength=1.0,
+        handleheight=0.9,
+        columnspacing=1.6,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Poster furniture: title block, stat strip, footer
+# ---------------------------------------------------------------------------
+
+HERO_CARD = (0.80, 8.25, 20.90, 10.30)
+TOP15_CARD = (22.25, 8.25, 10.06, 10.30)
+DIST_CARD = (0.80, 2.25, 15.48, 5.55)
+TRANS_CARD = (16.83, 2.25, 15.48, 5.55)
+
+
+def draw_header(fig: plt.Figure, ctx: Context) -> None:
+    fw, fh = fig.get_figwidth(), fig.get_figheight()
+
+    fig.text(
+        0.80 / fw,
+        (H - 0.67) / fh,
+        "EPOCH AI  ·  OUR WORLD IN DATA",
+        va="top",
+        ha="left",
+        fontsize=13.0,
+        color=CORAL,
+        fontweight="bold",
+    )
+    fig.text(
+        0.80 / fw,
+        (H - 0.98) / fh,
+        "Die Rechenleistung, die KI groß machte",
+        va="top",
+        ha="left",
+        fontsize=70,
+        color=INK,
+        fontweight="bold",
+    )
+    fig.text(
+        0.80 / fw,
+        (H - 2.24) / fh,
+        "546 bemerkenswerte KI-Modelle von 1950 bis 2026 – und wie viel Rechenleistung zu ihrer Entwicklung nötig war.\n"
+        "Jeder Punkt ist ein Modell. Die y-Achse ist logarithmisch: Eine Stufe nach oben bedeutet das Zehnfache.",
+        va="top",
+        ha="left",
+        fontsize=21.0,
+        color=INK_SOFT,
+        linespacing=1.30,
+    )
+
+    fig.add_artist(
+        Line2D(
+            [0.80 / fw, (0.80 + 31.51) / fw],
+            [(H - 3.12) / fh, (H - 3.12) / fh],
+            transform=fig.transFigure,
+            color=RULE,
+            linewidth=0.9,
+        )
+    )
+
+    total_reported = int(ctx.df["reported"].sum())
+    stats = [
+        ("25", "Größenordnungen", "von 40 FLOP (1950) bis 9,4 × 10²⁶ FLOP (2026)", INK),
+        ("≈6", "Monate Verdopplungszeit", r"der Frontier seit 2010 ($R^2 = 0{,}98$)", TEAL),
+        ("5,5 %", f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", CORAL),
+        ("546", "Modelle im Datensatz", "1950–2026, jedes mit einem Compute-Wert", INK),
+    ]
+    cell = 31.51 / 4.0
+    for i, (number, line1, line2, colour) in enumerate(stats):
+        x = 0.80 + i * cell
+        fig.text(
+            x / fw,
+            (H - 3.20) / fh,
+            number,
+            va="top",
+            ha="left",
+            fontsize=38,
+            color=colour,
+            fontweight="bold",
+        )
+        fig.text(
+            x / fw,
+            (H - 3.84) / fh,
+            f"{line1}\n{line2}",
+            va="top",
+            ha="left",
+            fontsize=12.0,
+            color=INK_SOFT,
+            linespacing=1.25,
+        )
+        if i:
+            fig.add_artist(
+                Line2D(
+                    [x / fw, x / fw],
+                    [(H - 4.15) / fh, (H - 3.22) / fh],
+                    transform=fig.transFigure,
+                    color=RULE,
+                    linewidth=0.8,
+                )
+            )
+
+
+def draw_footer(fig: plt.Figure, ctx: Context) -> None:
+    fw, fh = fig.get_figwidth(), fig.get_figheight()
+
+    fig.add_artist(
+        Line2D(
+            [0.80 / fw, (0.80 + 31.51) / fw],
+            [2.05 / fh, 2.05 / fh],
+            transform=fig.transFigure,
+            color=RULE,
+            linewidth=0.9,
+        )
+    )
+
+    columns = [
+        (
+            0.80,
+            "QUELLE & LIZENZ",
+            "Epoch AI (2026), „Data on AI Models“; aufbereitet von Our World in Data (2026).\n"
+            "Lizenz: CC BY 4.0. Stand: 10. Dezember 2026.\n"
+            "ourworldindata.org/grapher/notable-ai-models",
+        ),
+        (
+            11.60,
+            "LESEHILFE",
+            "1 FLOP ist eine einzelne Gleitkomma-Rechenoperation, z. B. eine Addition oder Multiplikation.\n"
+            "Die y-Achse ist logarithmisch: Eine Stufe nach oben bedeutet das Zehnfache.\n"
+            "„Bemerkenswert“ folgt den Kriterien von Epoch AI.",
+        ),
+        (
+            22.40,
+            "METHODIK & GRENZEN",
+            "Wo Entwickler keine Werte nennen, schätzt Epoch AI den Compute aus Architektur, Daten,\n"
+            "Hardware oder Kosten. Unsichere Schätzungen können um Faktor ~30 abweichen.\n"
+            "Rund die Hälfte der bemerkenswerten Modelle hat keinen Compute-Wert und fehlt hier.",
+        ),
+    ]
+    for x, heading, body in columns:
+        fig.text(
+            x / fw,
+            1.96 / fh,
+            heading,
+            va="top",
+            ha="left",
+            fontsize=9.8,
+            color=CORAL,
+            fontweight="bold",
+        )
+        fig.text(
+            x / fw,
+            1.74 / fh,
+            body,
+            va="top",
+            ha="left",
+            fontsize=10.6,
+            color=INK_SOFT,
+            linespacing=1.38,
+        )
+
+    fig.add_artist(
+        Line2D(
+            [0.80 / fw, (0.80 + 31.51) / fw],
+            [1.00 / fh, 1.00 / fh],
+            transform=fig.transFigure,
+            color=RULE,
+            linewidth=0.7,
+        )
+    )
+    fig.text(
+        0.80 / fw,
+        0.86 / fh,
+        "Zitiervorschlag: Epoch AI (2026), „Data on AI Models“, via Our World in Data. "
+        "Visualisierung mit Python/matplotlib, Stand 10. Dezember 2026.",
+        va="top",
+        ha="left",
+        fontsize=9.4,
+        color=MUTED,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Composition
+# ---------------------------------------------------------------------------
+
+
+def draw_poster(ctx: Context) -> plt.Figure:
+    fig = new_figure()
+
+    draw_header(fig, ctx)
+    for card in (HERO_CARD, TOP15_CARD, DIST_CARD, TRANS_CARD):
+        add_card(fig, card)
+
+    draw_panel_header(
+        fig,
+        HERO_CARD,
+        "01 · FRONTIER",
+        "In 76 Jahren um 25 Größenordnungen gewachsen",
+        "Jeder Punkt ist ein Modell, platziert nach Publikationsdatum und Trainings-Compute.\n"
+        "Die dunkle Linie zeigt das jeweils größte Modell, die gestrichelte den Trend seit 2010.",
+        title_size=36.0,
+        subtitle_size=15.0,
+    )
+    draw_panel_header(
+        fig,
+        TOP15_CARD,
+        "02 · TOP 15",
+        "Ganz oben: fast nur Schätzungen",
+        "Die 15 größten Trainingsläufe nach Compute. Nur zwei – Llama 3.1-405B und Grok-2 – wurden "
+        "vom Entwickler berichtet.\nGanz oben stehen ausschließlich Sprach- und Multimodalprojekte.",
+        title_size=27.0,
+        subtitle_size=13.0,
+    )
+    draw_panel_header(
+        fig,
+        DIST_CARD,
+        "03 · VERTEILUNG",
+        "Nicht nur die Spitze wächst",
+        "Verteilung je Jahrzehnt; Punkte sind Modelle (Koralle: berichtet, Grau: geschätzt), Balken die mittleren 50 bzw. 80 % der Werte.\n"
+        "Der Median stieg seit den 1980ern um rund 13 Größenordnungen.",
+        title_size=28.0,
+        subtitle_size=13.0,
+    )
+    draw_panel_header(
+        fig,
+        TRANS_CARD,
+        "04 · TRANSPARENZ",
+        "Nur 30 von 546 Modellen nennen ihren Compute",
+        "Anteil der Modelle, deren Trainings-Compute der Entwickler selbst berichtet hat.\n"
+        "Vor 2019 gibt es keine einzige offizielle Angabe; seit 2020 sind es rund 7–8 %.",
+        title_size=27.0,
+        subtitle_size=13.0,
+    )
+
+    hero_ax = axes_from_card(fig, HERO_CARD, left=1.35, right=0.35, bottom=0.85, top=1.58)
+    top_ax = axes_from_card(fig, TOP15_CARD, left=3.05, right=0.55, bottom=0.95, top=1.48)
+    dist_ax = axes_from_card(fig, DIST_CARD, left=1.30, right=0.45, bottom=0.80, top=1.42)
+    trans_ax = axes_from_card(fig, TRANS_CARD, left=1.05, right=0.45, bottom=0.90, top=1.42)
+
+    draw_frontier(hero_ax, ctx, fs=1.2)
+    draw_top15(top_ax, ctx, fs=1.2)
+    draw_distribution(dist_ax, ctx, fs=1.2)
+    draw_transparency(trans_ax, ctx, fs=1.2)
+
+    draw_footer(fig, ctx)
+    return fig
+
+
+def draw_single_panel(
+    ctx: Context,
+    card: tuple[float, float, float, float],
+    kicker: str,
+    title: str,
+    subtitle: str,
+    draw_fn,
+    *,
+    title_size: float,
+    subtitle_size: float,
+    left: float,
+    right: float,
+    bottom: float,
+    top: float,
+) -> plt.Figure:
+    margin = 0.14
+    fig = new_figure(card[2] + 2 * margin, card[3] + 2 * margin)
+    inner = (margin, margin, card[2], card[3])
+    add_card(fig, inner)
+    draw_panel_header(
+        fig,
+        inner,
+        kicker,
+        title,
+        subtitle,
+        title_size=title_size,
+        subtitle_size=subtitle_size,
+    )
+    ax = axes_from_card(fig, inner, left=left, right=right, bottom=bottom, top=top)
+    draw_fn(ax, ctx, fs=1.2)
+    return fig
+
+
+def check_layout(fig: plt.Figure) -> None:
+    """Report text that leaves the canvas or collides with other figure text."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    width, height = fig.bbox.width, fig.bbox.height
+    problems: list[str] = []
+
+    for text in fig.texts:
+        if not text.get_visible() or not text.get_text().strip():
+            continue
+        bb = text.get_window_extent(renderer)
+        if bb.x0 < -2 or bb.y0 < -2 or bb.x1 > width + 2 or bb.y1 > height + 2:
+            problems.append(f"outside canvas: {text.get_text()[:55]!r}")
+
+    labels = [
+        t
+        for t in fig.texts
+        if t.get_visible() and t.get_text().strip()
+    ]
+    for i, a in enumerate(labels):
+        ba = a.get_window_extent(renderer)
+        for b in labels[i + 1 :]:
+            bb = b.get_window_extent(renderer)
+            if ba.overlaps(bb):
+                problems.append(
+                    f"figure text overlap: {a.get_text()[:32]!r} / {b.get_text()[:32]!r}"
+                )
+
+    for ax in fig.axes:
+        labels = []
+        tick_labels = [
+            t
+            for t in ax.get_xticklabels() + ax.get_yticklabels()
+            if t.get_visible() and t.get_text().strip()
+        ]
+        for text in ax.texts:
+            if not text.get_visible() or not text.get_text().strip():
+                continue
+            labels.append(text)
+            bb = Text.get_window_extent(text, renderer)
+            ab = ax.get_window_extent(renderer)
+            if bb.x0 < ab.x0 - 8 or bb.x1 > ab.x1 + 8 or bb.y0 < ab.y0 - 8 or bb.y1 > ab.y1 + 8:
+                problems.append(f"annotation outside axes: {text.get_text()[:45]!r}")
+
+        def overlap_area(a: Bbox, b: Bbox) -> float:
+            width = min(a.x1, b.x1) - max(a.x0, b.x0)
+            height = min(a.y1, b.y1) - max(a.y0, b.y0)
+            return width * height if width > 0 and height > 0 else 0.0
+
+        for i, a in enumerate(labels):
+            ba = Text.get_window_extent(a, renderer)
+            for b in labels[i + 1 :]:
+                if overlap_area(ba, Text.get_window_extent(b, renderer)) > 1.0:
+                    problems.append(
+                        f"annotation overlap: {a.get_text()[:32]!r} / {b.get_text()[:32]!r}"
+                    )
+            for b in tick_labels:
+                if overlap_area(ba, Text.get_window_extent(b, renderer)) > 1.0:
+                    problems.append(
+                        f"annotation overlaps tick label: {a.get_text()[:32]!r} / {b.get_text()[:24]!r}"
+                    )
+
+    if problems:
+        print("Layout checks found:")
+        for problem in problems:
+            print("  -", problem)
+    else:
+        print("Layout checks: no text outside canvas, no overlapping text or annotations.")
+
+
+def print_summary(ctx: Context) -> None:
+    total = len(ctx.df)
+    reported = int(ctx.df["reported"].sum())
+    ratio = ctx.decade_stats[2020]["median"] / ctx.decade_stats[1980]["median"]
+    print(f"Models:            {total}")
+    print(f"Reported compute:  {reported} ({100 * reported / total:.1f}%)")
+    print(f"Compute span:      {ctx.df['compute'].min():.3g} … {ctx.df['compute'].max():.3g} FLOP")
+    print(f"Frontier doubling: {ctx.doubling_months:.2f} months (R² = {ctx.r2:.3f})")
+    print(f"Median 1980→2020:  ×{ratio:.3g}")
+    print(f"Top-15 reported:   {int(ctx.df.nlargest(15, 'compute')['reported'].sum())}")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate the A1-landscape AI-compute poster.")
+    parser.add_argument(
+        "--only",
+        choices=["poster", "panels", "all"],
+        default="all",
+        help="Render the composed poster, only the four panels, or both (default).",
+    )
+    parser.add_argument(
+        "--dpi",
+        type=int,
+        default=200,
+        help="Raster resolution for PNG previews (default 200 dpi; PDF is always vector).",
+    )
+    args = parser.parse_args()
+
+    if not DATA_FILE.exists():
+        raise SystemExit(f"Data file not found: {DATA_FILE}")
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    PANEL_DIR.mkdir(parents=True, exist_ok=True)
+
+    ctx = load_data(DATA_FILE)
+    print_summary(ctx)
+
+    if args.only in ("poster", "all"):
+        print("Drawing composed A1 landscape poster …")
+        fig = draw_poster(ctx)
+        check_layout(fig)
+        pdf_path = OUT_DIR / "poster_a1_landscape.pdf"
+        png_path = OUT_DIR / "poster_a1_landscape.png"
+        fig.savefig(pdf_path, facecolor=PAPER)
+        fig.savefig(png_path, dpi=args.dpi, facecolor=PAPER)
+        plt.close(fig)
+        print(f"  wrote {pdf_path.relative_to(DATA_FILE.parent)}")
+        print(f"  wrote {png_path.relative_to(DATA_FILE.parent)}")
+
+    if args.only in ("panels", "all"):
+        specs = [
+            dict(
+                filename="01_frontier",
+                card=HERO_CARD,
+                kicker="01 · FRONTIER",
+                title="In 76 Jahren um 25 Größenordnungen gewachsen",
+                subtitle="Jeder Punkt ist ein Modell, platziert nach Publikationsdatum und Trainings-Compute.\n"
+                "Die dunkle Linie zeigt das jeweils größte Modell, die gestrichelte den Trend seit 2010.",
+                draw_fn=draw_frontier,
+                title_size=36.0,
+                subtitle_size=15.0,
+                left=1.35,
+                right=0.35,
+                bottom=0.85,
+                top=1.58,
+            ),
+            dict(
+                filename="02_top15",
+                card=TOP15_CARD,
+                kicker="02 · TOP 15",
+                title="Ganz oben: fast nur Schätzungen",
+                subtitle="Die 15 größten Trainingsläufe nach Compute. Nur zwei – Llama 3.1-405B und Grok-2 – "
+                "wurden vom Entwickler berichtet.\nGanz oben stehen ausschließlich Sprach- und Multimodalprojekte.",
+                draw_fn=draw_top15,
+                title_size=27.0,
+                subtitle_size=13.0,
+                left=3.05,
+                right=0.55,
+                bottom=0.95,
+                top=1.48,
+            ),
+            dict(
+                filename="03_verteilung",
+                card=DIST_CARD,
+                kicker="03 · VERTEILUNG",
+                title="Nicht nur die Spitze wächst",
+                subtitle="Verteilung je Jahrzehnt; Punkte sind Modelle (Koralle: berichtet, Grau: geschätzt), Balken die mittleren 50 bzw. 80 % der Werte.\n"
+                "Der Median stieg seit den 1980ern um rund 13 Größenordnungen.",
+                draw_fn=draw_distribution,
+                title_size=28.0,
+                subtitle_size=13.0,
+                left=1.30,
+                right=0.45,
+                bottom=0.80,
+                top=1.42,
+            ),
+            dict(
+                filename="04_transparenz",
+                card=TRANS_CARD,
+                kicker="04 · TRANSPARENZ",
+                title="Nur 30 von 546 Modellen nennen ihren Compute",
+                subtitle="Anteil der Modelle, deren Trainings-Compute der Entwickler selbst berichtet hat.\n"
+                "Vor 2019 gibt es keine einzige offizielle Angabe; seit 2020 sind es rund 7–8 %.",
+                draw_fn=draw_transparency,
+                title_size=27.0,
+                subtitle_size=13.0,
+                left=1.05,
+                right=0.45,
+                bottom=0.90,
+                top=1.42,
+            ),
+        ]
+
+        for spec in specs:
+            print(f"Drawing panel {spec['filename']} …")
+            fig = draw_single_panel(
+                ctx,
+                spec["card"],
+                spec["kicker"],
+                spec["title"],
+                spec["subtitle"],
+                spec["draw_fn"],
+                title_size=spec["title_size"],
+                subtitle_size=spec["subtitle_size"],
+                left=spec["left"],
+                right=spec["right"],
+                bottom=spec["bottom"],
+                top=spec["top"],
+            )
+            check_layout(fig)
+            pdf_path = PANEL_DIR / f"{spec['filename']}.pdf"
+            png_path = PANEL_DIR / f"{spec['filename']}.png"
+            fig.savefig(pdf_path, facecolor=PAPER)
+            fig.savefig(png_path, dpi=args.dpi, facecolor=PAPER)
+            plt.close(fig)
+            print(f"  wrote {pdf_path.relative_to(DATA_FILE.parent)}")
+            print(f"  wrote {png_path.relative_to(DATA_FILE.parent)}")
+
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()

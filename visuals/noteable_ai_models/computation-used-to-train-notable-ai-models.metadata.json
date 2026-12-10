@@ -1,0 +1,49 @@
+{
+  "chart": {
+    "title": "Computation used to train notable AI models",
+    "subtitle": "Each dot is a notable AI model, placed by its publication date and the computation used to train it. Colors show whether its training compute was directly reported by the developer or indirectly estimated by Epoch AI.",
+    "note": "One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. Where developers do not report it, Epoch AI estimates training compute from a model’s size, training data, hardware, or cost; the least-documented estimates may be off by a factor of about 30. About half of notable models have no compute figure and are not shown.",
+    "xAxisLabel": "Publication date",
+    "yAxisLabel": "Training compute (FLOP)",
+    "citation": "Epoch AI (2026)",
+    "originalChartUrl": "https://ourworldindata.org/grapher/notable-ai-models?v=1&csvType=full&useColumnShortNames=false&metric=compute&color=reporting",
+    "selection": []
+  },
+  "columns": {
+    "Training computation": {
+      "titleShort": "Training computation",
+      "titleLong": "Training computation",
+      "descriptionShort": "Total number of floating-point operations used to train an AI model.",
+      "shortUnit": "",
+      "unit": "FLOP",
+      "timespan": "",
+      "type": "Numeric",
+      "owidVariableId": 1366440,
+      "shortName": "training_compute_flop",
+      "lastUpdated": "2025-03-12",
+      "nextUpdate": "2027-01-10",
+      "citationShort": "Epoch AI (2026) – with major processing by Our World in Data",
+      "citationLong": "Epoch AI (2026) – with major processing by Our World in Data. “Training computation” [dataset]. Epoch AI, “Data on AI Models” [original data].",
+      "fullMetadata": "https://api.ourworldindata.org/v1/indicators/1366440.metadata.json"
+    },
+    "Source of training compute": {
+      "titleShort": "Source of training compute",
+      "titleLong": "Source of training compute",
+      "descriptionShort": "Whether the developer of an AI model reported how much computation was used to train it, or Epoch AI estimated it.",
+      "descriptionProcessing": "Epoch AI lists one or more methods for how it found each model’s training compute. We count a model as “Reported by the developer” when one of them is “Reported”, and as “Estimated by Epoch AI” otherwise, including the few models whose method Epoch AI has not recorded yet. Models without a training compute figure have no value.",
+      "shortUnit": "",
+      "unit": "",
+      "timespan": "",
+      "type": "Ordinal",
+      "owidVariableId": 1366441,
+      "shortName": "training_compute_reporting",
+      "lastUpdated": "2025-03-12",
+      "nextUpdate": "2027-01-10",
+      "citationShort": "Epoch AI (2026) – with major processing by Our World in Data",
+      "citationLong": "Epoch AI (2026) – with major processing by Our World in Data. “Source of training compute” [dataset]. Epoch AI, “Data on AI Models” [original data].",
+      "fullMetadata": "https://api.ourworldindata.org/v1/indicators/1366441.metadata.json"
+    }
+  },
+  "dateDownloaded": "2026-12-10",
+  "activeFilters": {}
+}
