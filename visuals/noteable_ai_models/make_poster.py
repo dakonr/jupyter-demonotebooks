@@ -143,6 +143,9 @@ def load_data(path: Path) -> Context:
     df = df.dropna(subset=["Day", "compute"]).copy()
     df["reported"] = df["Source of training compute"].str.startswith("Reported")
     df["year"] = df["Day"].dt.year
+    # Numeric decimal year: the frontier axes use plain year numbers (1947..2029),
+    # not matplotlib date numbers, so plotting ``Day`` directly would be off-scale.
+    df["x"] = df["year"] + df["Day"].dt.dayofyear / 366.0
     df["decade"] = (df["year"] // 10) * 10
     df = df.sort_values("Day").reset_index(drop=True)
 
@@ -603,7 +606,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     estimated = df[~df["reported"]]
     reported = df[df["reported"]]
     ax.scatter(
-        estimated["Day"],
+        estimated["x"],
         estimated["compute"],
         s=21 * fs,
         color=SLATE,
@@ -612,7 +615,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         zorder=2,
     )
     ax.scatter(
-        reported["Day"],
+        reported["x"],
         reported["compute"],
         s=44 * fs,
         color=CORAL,
@@ -623,10 +626,10 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     )
 
     # Frontier (step) with a light halo, plus record markers
-    ax.step(df["Day"], df["frontier"], where="post", color=CARD, lw=4.8, zorder=3.5)
-    ax.step(df["Day"], df["frontier"], where="post", color=INK, lw=2.2, zorder=4)
+    ax.step(df["x"], df["frontier"], where="post", color=CARD, lw=4.8, zorder=3.5)
+    ax.step(df["x"], df["frontier"], where="post", color=INK, lw=2.2, zorder=4)
     ax.scatter(
-        ctx.records["Day"],
+        ctx.records["x"],
         ctx.records["compute"],
         s=12 * fs,
         color=INK,
