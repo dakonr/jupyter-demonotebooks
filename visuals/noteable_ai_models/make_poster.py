@@ -799,7 +799,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             color=SLATE,
             alpha=0.24,
             linewidths=0,
-            zorder=2,
+            zorder=3,
         )
         if len(rep):
             ax.scatter(
@@ -812,17 +812,10 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
                 zorder=4,
             )
         s = ctx.decade_stats[decade]
-        ax.vlines(xi, s["p10"], s["p90"], color=INK, alpha=0.20, lw=2.6, zorder=3)
-        ax.vlines(xi, s["p25"], s["p75"], color=INK, alpha=0.55, lw=7.0, zorder=4)
-        ax.scatter(
-            xi,
-            s["median"],
-            s=36 * fs,
-            color=CORAL,
-            edgecolors=CARD,
-            linewidths=0.9,
-            zorder=6,
-        )
+        # Percentile bars sit behind the dots so no model is hidden by them.
+        ax.vlines(xi, s["p10"], s["p90"], color=INK, alpha=0.20, lw=2.6, zorder=1.5)
+        ax.vlines(xi, s["p25"], s["p75"], color=INK, alpha=0.55, lw=7.0, zorder=2)
+
         ax.text(
             xi,
             1.85e27,
@@ -834,39 +827,59 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             zorder=6,
         )
 
-    # Direct median labels for the two decades used in the headline
-    for decade, text, offset in [
-        (1980, sci(ctx.decade_stats[1980]["median"]), (-10, 18)),
-        (2020, sci(ctx.decade_stats[2020]["median"]), (-12, 14)),
-    ]:
-        xi = decades.index(decade)
-        ax.annotate(
-            text,
-            xy=(xi, ctx.decade_stats[decade]["median"]),
-            xytext=offset,
-            textcoords="offset points",
-            ha="right",
-            va="center",
-            fontsize=9.8 * fs,
-            color=INK,
-            fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.2", fc=CARD, ec="none", alpha=0.92),
-            zorder=10,
-        )
-
-    ratio = ctx.decade_stats[2020]["median"] / ctx.decade_stats[1980]["median"]
+    # One reference line for the median across the whole dataset, labelled in
+    # the empty left part of the plot instead of over the dense recent years.
+    overall_median = float(ctx.df["compute"].median())
+    ax.axhline(
+        overall_median,
+        color=CORAL,
+        lw=1.8,
+        ls=(0, (5, 4)),
+        alpha=0.85,
+        zorder=2.5,
+    )
     ax.text(
-        0.985,
-        0.035,
-        f"Median 1980er bis 2020er:\n×{fmt_de(ratio / 1e12, 1)} Billionen mehr Rechenleistung",
-        transform=ax.transAxes,
-        ha="right",
+        -0.55,
+        overall_median,
+        f"Median aller {len(ctx.df)} Modelle: {sci(overall_median)} FLOP",
+        ha="left",
         va="bottom",
-        fontsize=10.0 * fs,
-        color=INK,
-        linespacing=1.35,
-        bbox=dict(boxstyle="round,pad=0.5", fc=CARD, ec=RULE, lw=0.6, alpha=0.96),
-        zorder=20,
+        fontsize=9.6 * fs,
+        color=CORAL,
+        fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.25", fc=CARD, ec="none", alpha=0.92),
+        zorder=10,
+    )
+
+    # Legend in the empty lower-right corner: point colours and median line.
+    handles = [
+        Line2D(
+            [], [], marker="o", linestyle="", markerfacecolor=CORAL,
+            markeredgecolor=CARD, markeredgewidth=0.6, markersize=7.0,
+            label="berichtet",
+        ),
+        Line2D(
+            [], [], marker="o", linestyle="", color=SLATE, alpha=0.55,
+            markersize=7.0, label="geschätzt",
+        ),
+        Line2D(
+            [], [], color=CORAL, lw=1.8, ls=(0, (5, 4)),
+            label="Median aller Modelle",
+        ),
+    ]
+    ax.legend(
+        handles=handles,
+        loc="lower right",
+        bbox_to_anchor=(0.985, 0.035),
+        frameon=True,
+        facecolor=CARD,
+        edgecolor=RULE,
+        framealpha=0.96,
+        fontsize=9.6 * fs,
+        handlelength=1.0,
+        labelspacing=0.7,
+        borderpad=0.9,
+        handletextpad=0.8,
     )
 
     ax.set_xticks(x)
@@ -1165,7 +1178,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         DIST_CARD,
         "03 · VERTEILUNG",
         "Nicht nur die Spitze wächst",
-        "Verteilung je Jahrzehnt; Punkte sind Modelle (Koralle: berichtet, Grau: geschätzt), Balken die mittleren 50 bzw. 80 % der Werte.\n"
+        "Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
         "Der Median stieg seit den 1980ern um rund 13 Größenordnungen.",
         title_size=28.0,
         subtitle_size=13.0,
@@ -1389,7 +1402,7 @@ def main() -> None:
                 card=DIST_CARD,
                 kicker="03 · VERTEILUNG",
                 title="Nicht nur die Spitze wächst",
-                subtitle="Verteilung je Jahrzehnt; Punkte sind Modelle (Koralle: berichtet, Grau: geschätzt), Balken die mittleren 50 bzw. 80 % der Werte.\n"
+                subtitle="Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
                 "Der Median stieg seit den 1980ern um rund 13 Größenordnungen.",
                 draw_fn=draw_distribution,
                 title_size=28.0,

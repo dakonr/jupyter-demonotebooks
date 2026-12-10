@@ -79,8 +79,9 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
   (Step-Funktion). Der gestrichelte Trend ist ein OLS-Fit auf
   log₁₀(Compute) seit 2010; die Verdopplungszeit folgt aus der Steigung.
 - **Jahrzehnte:** 1950er bis 2020er; die 2020er umfassen 2020–2026.
-  Balken zeigen das 25.–75.-Perzentil, dünne Linien das 10.–90.-Perzentil,
-  der große Punkt den Median.
+  Balken zeigen das 25.–75.-Perzentil, dünne Linien das 10.–90.-Perzentil;
+  die koralle gestrichelte Querlinie markiert den Median über alle 546
+  Modelle (≈1,8 × 10²¹ FLOP).
 - **Transparenz-Panel:** Anteil der Modelle mit berichtetem Compute je
   Zeitfenster; die gestrichelte Linie markiert den Gesamtanteil von 5,5 %.
 
