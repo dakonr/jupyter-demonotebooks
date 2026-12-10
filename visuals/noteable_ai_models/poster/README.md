@@ -83,7 +83,7 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
   die koralle gestrichelte Querlinie markiert den Median über alle 546
   Modelle (≈1,8 × 10²¹ FLOP).
 - **Transparenz-Panel:** Anteil der Modelle mit berichtetem Compute je
-  Zeitfenster; die gestrichelte Linie markiert den Gesamtanteil von 5,5 %.
+  Zeitfenster; der Gesamtanteil steht im Statistikstreifen des Posters.
 
 ## Gestaltung
 

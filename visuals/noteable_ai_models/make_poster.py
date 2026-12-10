@@ -566,7 +566,8 @@ HERO_ANNOTATIONS = [
     {
         "entity": "Perceptron Mark I",
         "text": "Perceptron Mark I (1957)",
-        "ha": "left",
+        "ha": "right",
+        "at": (1956, 1e7),
         "offsets": [(18, 42), (18, 34), (-18, 42), (18, -30), (44, 0)],
     },
     {
@@ -926,20 +927,6 @@ def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             fontweight="bold",
             zorder=6,
         )
-
-    # Overall average reference line
-    overall = 100.0 * ctx.df["reported"].mean()
-    ax.axhline(overall, color=CORAL, lw=1.1, ls=(0, (4, 3)), alpha=0.55, zorder=2)
-    ax.text(
-        -0.52,
-        overall + 3.0,
-        f"Gesamt: {fmt_de(overall, 1)} %",
-        ha="left",
-        va="bottom",
-        fontsize=9.0 * fs,
-        color=CORAL,
-        zorder=6,
-    )
 
     ax.set_xticks(x)
     ax.set_xticklabels(
