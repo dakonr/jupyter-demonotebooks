@@ -12,10 +12,10 @@ bleiben unverändert.
 | --- | --- |
 | `poster_a1_landscape.pdf` | Druckvorlage, vektorbasiert, exaktes A1-Querformat |
 | `poster_a1_landscape.png` | Raster-Vorschau des Gesamtposters |
-| `panels/01_frontier.pdf/.png` | Einzelgrafik: Frontier-Verlauf 1950–2026 |
+| `panels/01_frontier.pdf/.png` | Einzelgrafik: Rekordwert-Verlauf 1950–2026 |
 | `panels/02_top15.pdf/.png` | Einzelgrafik: die 15 größten Trainingsläufe |
 | `panels/03_verteilung.pdf/.png` | Einzelgrafik: Verteilung nach Jahrzehnt |
-| `panels/04_transparenz.pdf/.png` | Einzelgrafik: Anteil berichteter Compute-Werte |
+| `panels/04_transparenz.pdf/.png` | Einzelgrafik: Anteil der Modelle mit berichteter Rechenleistung |
 | `../make_poster.py` | Erzeugt Poster und alle Panels |
 | `../computation-used-to-train-notable-ai-models.csv` | Quelldaten |
 
@@ -30,9 +30,9 @@ aktualisiert.
 
 - **25 Größenordnungen in 76 Jahren:** von 40 FLOP (Theseus, 1950) bis
   9,4 × 10²⁶ FLOP (GPT-6 Astra, 2026) – exakt 25,4 Zehnerpotenzen, gerundet 25.
-- **Verdopplung alle ~6 Monate:** Die Frontier (jeweils größtes Modell bis
+- **Verdopplung alle ~6 Monate:** Der Rekordwert (jeweils größtes Modell bis
   dato) verdoppelt sich seit 2010 rechnerisch alle **6,1 Monate**
-  (log-linearer Fit auf einem monatlichen Raster der Frontier, R² = 0,974).
+  (log-linearer Fit auf einem monatlichen Raster des Rekordwerts, R² = 0,974).
   Über vier Schätzvarianten (monatliches Raster, alle Zeilen, nur
   Rekordmodelle, jährliches 90 %-Perzentil) ergibt sich ein robuster Bereich
   von **5,6–6,1 Monaten**.
@@ -40,7 +40,7 @@ aktualisiert.
   1 PFLOP/s BF16 und 40 % Auslastung rund **74.000 H100-GPU-Jahren** – eigene
   Rechnung, Annahmen stehen auf dem Poster.
 - **Transparenz ist die Ausnahme:** Nur **30 von 546 Modellen (5,5 %)**
-  nennen ihren Trainings-Compute selbst. Unter den 15 größten Trainingsläufen
+  nennen ihre Trainings-Rechenleistung selbst. Unter den 15 größten Trainingsläufen
   sind es nur **zwei**: Llama 3.1-405B und Grok-2.
 - **Die ganze Verteilung wächst:** Der Jahrzehnts-Median stieg von den
   1980ern bis in die 2020er um rund **13 Größenordnungen** (Faktor ≈ 6 × 10¹²).
@@ -87,13 +87,13 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
 - **Fehlende Modelle:** Rund die Hälfte der von Epoch AI als „notable“
   eingestuften Modelle hat keinen Compute-Wert und ist im Datensatz nicht
   enthalten. Das Poster zeigt alle 546 Modelle **mit** einem Wert.
-- **Frontier:** Für jeden Zeitpunkt das bis dahin größte Modell
+- **Rekordwert:** Für jeden Zeitpunkt das bis dahin größte Modell
   (Step-Funktion). Der gestrichelte Trend ist ein OLS-Fit auf
-  log₁₀(Compute) seit 2010 auf einem **monatlichen Raster** der Frontier
+  log₁₀(Compute) seit 2010 auf einem **monatlichen Raster** des Rekordwerts
   (ein Wert je Monat, gleichgewichtet – kein Übergewicht durch
   Publikationsdichte); die Verdopplungszeit folgt aus der Steigung. Die Linie
   endet am letzten Datenpunkt (5. November 2026) statt zu extrapolieren.
-- **Unsicherheitsband:** Das graue Band im Hauptchart zeigt die dokumentierte
+- **Unsicherheitsband:** Das blaue Band im Hauptdiagramm zeigt die dokumentierte
   Epoch-AI-Schätzunsicherheit. Da der vorliegende Auszug keine
   Konfidenzklasse je Modell enthält, wird der **schlechteste dokumentierte
   Fall** (±31×, 90 %-Intervall) gezeichnet und auf dem Poster entsprechend
@@ -134,7 +134,7 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
   zusätzlich unterscheiden sich die Kategorien über **Helligkeit und Form**
   (gefüllt vs. Ring). Alle Textfarben erreichen ≥ 4,5:1 Kontrast auf Weiß
   (WCAG AA), das Hinweisgrau auf dem Papier 5,3:1.
-- Aufbau: Kopf mit Titel und vier Kennzahlen, Frontier-Hero, Top-15-Lollipop,
+- Aufbau: Kopf mit Titel und vier Kennzahlen, Rekordwert-Hauptgrafik, Top-15-Lollipop,
   Verteilungs-Panel und Transparenz-Einheitschart, Fuß mit Quelle, Lesehilfe,
   Methodik und einem Fazit („Was folgt daraus?“). Das Poster ist als
   eigenständiges Artefakt lesbar – alle Annahmen und Grenzen stehen darauf.

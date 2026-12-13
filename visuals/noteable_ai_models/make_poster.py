@@ -712,7 +712,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     callout = (
         f"Seit 2010: Verdopplung alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
         f"Vier Rechenvarianten ergeben {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
-        f"(Log-linearer Trend des Rekordwerts, $R^2 = {r2_math}$)"
+        f"(Log-linearer Trend des Maximalwerts, $R^2 = {r2_math}$)"
     )
     ax.text(
         0.015,
@@ -736,7 +736,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
                markeredgecolor=ESTIMATED, markeredgewidth=0.9, markersize=6.5,
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
-        Line2D([], [], color=INK, lw=2.0, label="Rekordwert: größtes Modell bis dato"),
+        Line2D([], [], color=INK, lw=2.0, label="Größtes Modell bis dato"),
         Line2D([], [], color=TREND, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
         Patch(facecolor=ESTIMATED, alpha=0.18, label="Dokumentierte Schätzunsicherheit (bis Faktor 31)"),
     ]
@@ -1097,6 +1097,15 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
         fontweight="bold",
     )
     fig.text(
+        (W - 0.80) / fw,
+        (H - 0.67) / fh,
+        "Autor: Daniel Konrad",
+        va="top",
+        ha="right",
+        fontsize=13.0,
+        color=INK_SOFT,
+    )
+    fig.text(
         0.80 / fw,
         (H - 0.98) / fh,
         "Die Rechenleistung, die KI groß macht",
@@ -1142,7 +1151,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
          f"von {_min_str} FLOP ({int(ctx.df['Day'].min().year)}) "
          f"bis {sci(ctx.df['compute'].max())} FLOP ({ctx.data_end.year})", INK),
         (fmt_de(ctx.doubling_months, 1), "Monate Verdopplungszeit",
-         f"des Rekordwerts seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TREND),
+         f"des Maximalwerts seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TREND),
         (f"{100 * total_reported / len(ctx.df):.1f}".replace(".", ",") + " %",
          f"von {len(ctx.df)} Modellen", "nennen ihre Trainings-Rechenleistung selbst", REPORTED),
         (f"{gpu_years:,}".replace(",", "."), "H100-GPU-Jahre (≈)",
@@ -1217,7 +1226,7 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         (
             22.40,
             "METHODIK & GRENZEN",
-            f"Trend ab 2010: log-linearer Trend des Rekordwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
+            f"Trend ab 2010: log-linearer Trend des Maximalwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
             f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
             "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen (Band im Hauptdiagramm).\n"
             "Nur Modelle mit Rechenleistungswert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
@@ -1284,9 +1293,8 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         HERO_CARD,
-        f"Der Rekordwert hat sich in {span_years} Jahren rund {span_om}-mal verzehnfacht",
-        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.\n"
-        f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
+        f"Der Maximalwert der Trainingsleistung hat sich in {span_years} Jahren rund {span_om}-mal verzehnfacht",
+        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.",
         title_size=36.0,
         subtitle_size=15.0,
     )
@@ -1297,8 +1305,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         TOP15_CARD,
         "Fast ausschließlich Schätzungen",
         f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
-        f"hat der Entwickler veröffentlicht.\n"
-        f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
+        f"hat der Entwickler veröffentlicht.",
         title_size=27.0,
         subtitle_size=13.0,
     )
@@ -1308,10 +1315,8 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         DIST_CARD,
-        "Auch typische Modelle werden größer",
-        f"Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
-        f"Der typische Wert (Median) hat sich seit den 1980ern rund {_med_om}-mal verzehnfacht.",
-        title_size=28.0,
+        "Alle Modelle werden aufwendiger",
+        f"Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.",        title_size=28.0,
         subtitle_size=13.0,
     )
     _rep = int(ctx.df["reported"].sum())
@@ -1319,8 +1324,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         fig,
         TRANS_CARD,
         f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
-        "Jedes Quadrat ein Modell, chronologisch angeordnet; orange = vom Entwickler veröffentlicht.\n"
-        "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
+        "Chronologisch angeordnet; vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
         title_size=27.0,
         subtitle_size=13.0,
     )
@@ -1371,7 +1375,7 @@ def draw_single_panel(
     fig.text(
         (margin + 0.22) / fig.get_figwidth(),
         0.22 / fig.get_figheight(),
-        f"Epoch AI (2026), „Data on AI Models“, via Our World in Data · CC BY 4.0 · Stand {ctx.downloaded or '10. Dezember 2026'}",
+        f"Epoch AI (2026), „Data on AI Models“, via Our World in Data · CC BY 4.0 · Stand {ctx.downloaded or '10. Dezember 2026'} · Autor: Daniel Konrad",
         va="bottom",
         ha="left",
         fontsize=8.4,
@@ -1515,9 +1519,8 @@ def main() -> None:
             dict(
                 filename="01_frontier",
                 card=HERO_CARD,
-                title=f"Der Rekordwert hat sich in {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
-                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.\n"
-                f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
+                title=f"Der Rechenaufwand hat sich in {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
+                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.",
                 draw_fn=draw_frontier,
                 title_size=36.0,
                 subtitle_size=15.0,
@@ -1530,9 +1533,8 @@ def main() -> None:
                 filename="02_top15",
                 card=TOP15_CARD,
                 title="Fast ausschließlich Schätzungen",
-                subtitle=f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
-                f"hat der Entwickler veröffentlicht.\n"
-                f"Je weiter rechts ein Punkt steht, aufwendiger der Trainingslauf.",
+                subtitle=f"Die 15 größten Läufe nach Rechenaufwand. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
+                f"hat der Entwickler veröffentlicht.",
                 draw_fn=draw_top15,
                 title_size=27.0,
                 subtitle_size=13.0,
@@ -1545,8 +1547,7 @@ def main() -> None:
                 filename="03_verteilung",
                 card=DIST_CARD,
                 title="Auch typische Modelle werden größer",
-                subtitle="Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
-                f"Der typische Wert (Median) hat sich seit den 1980ern rund {_med_om}-mal verzehnfacht.",
+                subtitle="Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.",
                 draw_fn=draw_distribution,
                 title_size=28.0,
                 subtitle_size=13.0,
@@ -1558,9 +1559,8 @@ def main() -> None:
             dict(
                 filename="04_transparenz",
                 card=TRANS_CARD,
-                title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
-                subtitle="Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler veröffentlicht.\n"
-                "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
+                title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihre Rechenaufwand",
+                subtitle="Chronologisch angeordnet; vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
                 draw_fn=draw_transparency,
                 title_size=27.0,
                 subtitle_size=13.0,
