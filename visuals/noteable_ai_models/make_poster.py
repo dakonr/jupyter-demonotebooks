@@ -50,23 +50,27 @@ A1_LANDSCAPE_MM = (841.0, 594.0)
 W = A1_LANDSCAPE_MM[0] / MM_PER_INCH  # 33.11 in
 H = A1_LANDSCAPE_MM[1] / MM_PER_INCH  # 23.39 in
 
-# Palette tuned for print and for colour-vision deficiency. The two key
-# categories (reported vs estimated) are separated by LIGHTNESS and SHAPE, not
-# by hue alone: under deuteranopia coral and slate converge in hue, so hue
-# alone would not be readable. Contrast ratios against CARD are noted.
-PAPER = "#F5F0E6"
-CARD = "#FCF9F3"
-INK = "#14213D"  # 15.2:1
-INK_SOFT = "#46506B"  # 7.6:1
-MUTED = "#767C8A"  # 4.6:1 (was #8A8F9C at 3.1:1)
-RULE = "#DDD3C2"
-GRID = "#E4DCCD"
-CORAL = "#A63412"  # 6.4:1 (was #D9552B at 3.8:1) — "reported", dark + filled
-CORAL_SOFT = "#EBA58E"
-TEAL = "#1F7A6F"  # 4.9:1 (was #2A9D8F at 3.2:1)
-GOLD = "#9C7220"  # 4.1:1 (was #D9A441 at 2.1:1)
-SLATE = "#62708F"  # 4.7:1 — "estimated", mid tone
-SLATE_LIGHT = "#AEB6C7"  # fill only, always given a border
+# Institutional palette on a cool neutral ground, built to be colour-vision
+# safe by construction. Anchors follow the European Commission blue scale
+# (EC Blue #004494, tints #33659C / #A9C2DE area) and UC Berkeley's blue/gold
+# pairing (Berkeley Blue #003262, dark California Gold, Green Dark #00553A).
+# The key pair — REPORTED (ochre-gold) vs ESTIMATED (institutional blue) —
+# sits on the blue/yellow axis that survives deuteranopia, protanopia and
+# tritanopia simulation, and is additionally separated by lightness and shape
+# (filled vs hollow), never by hue alone. Contrast ratios vs CARD (white):
+PAPER = "#EEF1F5"  # cool neutral ground (EC Blue 5 family)
+CARD = "#FFFFFF"
+INK = "#003262"  # Berkeley Blue — 12.9:1
+INK_SOFT = "#33475E"  # 9.5:1
+MUTED = "#5A6B7E"  # 5.5:1
+RULE = "#C9D2DE"
+GRID = "#DCE3EB"
+REPORTED = "#8F5E00"  # dark California Gold — 5.6:1; "reported", filled
+REPORTED_SOFT = "#EFDDB8"  # decorative tint only
+TREND = "#00553A"  # Berkeley Green Dark — 8.9:1; dashed trend line
+HIGHLIGHT = "#33659C"  # EC Blue 75 darkened — 6.0:1; own-estimate stat
+ESTIMATED = "#004494"  # EC Blue 100 — 9.3:1; "estimated", hollow rings
+ESTIMATED_LIGHT = "#A9C2DE"  # unit-chart fill (516 estimated squares)
 
 FONT = "Helvetica Neue"
 
@@ -260,7 +264,7 @@ def new_figure(width_in: float = W, height_in: float = H) -> plt.Figure:
 
 
 def add_card(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
-    """Draw a subtle paper card and a short coral rule at its top edge."""
+    """Draw a subtle paper card and a short ochre rule at its top edge."""
     fw, fh = fig.get_figwidth(), fig.get_figheight()
     x, y, w, h = rect
     fig.patches.append(
@@ -280,7 +284,7 @@ def add_card(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
             [x / fw, (x + min(1.35, 0.22 * w)) / fw],
             [(y + h) / fh, (y + h) / fh],
             transform=fig.transFigure,
-            color=CORAL,
+            color=REPORTED,
             linewidth=2.6,
             solid_capstyle="butt",
             zorder=-90,
@@ -345,7 +349,7 @@ def draw_panel_header(
         va="top",
         ha="left",
         fontsize=11.0,
-        color=CORAL,
+        color=REPORTED,
         fontweight="bold",
     )
     fig.text(
@@ -635,9 +639,9 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     # upper-right corner stays clear for the 2020s data and its callouts.
     eras = [
         (1947, 2012, None, "FRÜHE NETZE"),
-        (2012, 2017, TEAL, "DEEP LEARNING"),
-        (2017, 2022, GOLD, "TRANSFORMER"),
-        (2022, 2029, CORAL, "FRONTIER-LLMs"),
+        (2012, 2017, TREND, "DEEP LEARNING"),
+        (2017, 2022, HIGHLIGHT, "TRANSFORMER"),
+        (2022, 2029, REPORTED, "FRONTIER-LLMs"),
     ]
     fig = ax.figure
     ax_pos = ax.get_position()
@@ -670,7 +674,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         df["frontier"] / 31.0,
         df["frontier"] * 31.0,
         step="post",
-        color=SLATE,
+        color=ESTIMATED,
         alpha=0.13,
         lw=0,
         zorder=1.2,
@@ -685,7 +689,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         estimated["compute"],
         s=26 * fs,
         facecolors="none",
-        edgecolors=SLATE,
+        edgecolors=ESTIMATED,
         alpha=0.45,
         linewidths=0.7 * fs,
         zorder=2,
@@ -694,7 +698,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         reported["x"],
         reported["compute"],
         s=52 * fs,
-        color=CORAL,
+        color=REPORTED,
         alpha=0.95,
         edgecolors=CARD,
         linewidths=0.8,
@@ -717,7 +721,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     end_x = float(ctx.data_end.year) + float(ctx.data_end.dayofyear) / 366.0
     years = np.linspace(2010, end_x, 160)
     fit_values = 10 ** (ctx.intercept + ctx.slope * (years - 2010))
-    ax.plot(years, fit_values, color=TEAL, lw=2.3, ls=(0, (5, 3)), zorder=5)
+    ax.plot(years, fit_values, color=TREND, lw=2.3, ls=(0, (5, 3)), zorder=5)
 
     # Doubling-time callout in the empty upper-left area
     lo, hi = ctx.doubling_range
@@ -743,15 +747,15 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
     # Legend in the empty lower-right corner
     handles = [
-        Line2D([], [], marker="o", linestyle="", markerfacecolor=CORAL,
+        Line2D([], [], marker="o", linestyle="", markerfacecolor=REPORTED,
                markeredgecolor=CARD, markeredgewidth=0.8, markersize=7.5,
                label=f"Vom Entwickler berichtet ({len(reported)})"),
         Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
-               markeredgecolor=SLATE, markeredgewidth=0.9, markersize=6.5,
+               markeredgecolor=ESTIMATED, markeredgewidth=0.9, markersize=6.5,
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
         Line2D([], [], color=INK, lw=2.0, label="Frontier: größtes Modell bis dato"),
-        Line2D([], [], color=TEAL, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
-        Patch(facecolor=SLATE, alpha=0.13, label="Dokumentierte Schätzunsicherheit (bis ±31×)"),
+        Line2D([], [], color=TREND, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
+        Patch(facecolor=ESTIMATED, alpha=0.13, label="Dokumentierte Schätzunsicherheit (bis ±31×)"),
     ]
     ax.legend(
         handles=handles,
@@ -812,16 +816,16 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     rep = top["reported"].to_numpy()
     ax.scatter(
         top["compute"][est], y[est],
-        s=130 * fs, facecolors=CARD, edgecolors=SLATE, linewidths=1.6 * fs, zorder=4,
+        s=130 * fs, facecolors=CARD, edgecolors=ESTIMATED, linewidths=1.6 * fs, zorder=4,
     )
     ax.scatter(
         top["compute"][rep], y[rep],
-        s=150 * fs, color=CORAL, edgecolors=CARD, linewidths=1.2, zorder=5,
+        s=150 * fs, color=REPORTED, edgecolors=CARD, linewidths=1.2, zorder=5,
     )
     ax.set_yticks(y)
     ax.set_yticklabels(top["Entity"].tolist(), fontsize=10.8 * fs)
     for tick, reported in zip(ax.get_yticklabels(), top["reported"]):
-        tick.set_color(CORAL if reported else INK)
+        tick.set_color(REPORTED if reported else INK)
         tick.set_fontweight("bold" if reported else "normal")
     ax.tick_params(axis="y", pad=10)
 
@@ -845,10 +849,10 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
     ax.legend(
         handles=[
-            Line2D([], [], marker="o", linestyle="", markerfacecolor=CORAL,
+            Line2D([], [], marker="o", linestyle="", markerfacecolor=REPORTED,
                    markeredgecolor=CARD, markeredgewidth=1.0, markersize=9.0),
             Line2D([], [], marker="o", linestyle="", markerfacecolor=CARD,
-                   markeredgecolor=SLATE, markeredgewidth=1.5, markersize=8.5),
+                   markeredgecolor=ESTIMATED, markeredgewidth=1.5, markersize=8.5),
         ],
         labels=["berichtet", "geschätzt"],
         loc="upper center",
@@ -884,7 +888,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             est["compute"],
             s=20 * fs,
             facecolors="none",
-            edgecolors=SLATE,
+            edgecolors=ESTIMATED,
             alpha=0.40,
             linewidths=0.6 * fs,
             zorder=3,
@@ -894,7 +898,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
                 xi + rng.uniform(-0.25, 0.25, len(rep)),
                 rep["compute"],
                 s=32 * fs,
-                color=CORAL,
+                color=REPORTED,
                 alpha=0.90,
                 edgecolors=CARD,
                 linewidths=0.5,
@@ -921,7 +925,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     overall_median = float(ctx.df["compute"].median())
     ax.axhline(
         overall_median,
-        color=CORAL,
+        color=REPORTED,
         lw=1.8,
         ls=(0, (5, 4)),
         alpha=0.85,
@@ -934,7 +938,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         ha="left",
         va="bottom",
         fontsize=9.6 * fs,
-        color=CORAL,
+        color=REPORTED,
         fontweight="bold",
         bbox=dict(boxstyle="round,pad=0.25", fc=CARD, ec="none", alpha=0.92),
         zorder=10,
@@ -943,17 +947,17 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     # Legend in the empty lower-right corner: point colours and median line.
     handles = [
         Line2D(
-            [], [], marker="o", linestyle="", markerfacecolor=CORAL,
+            [], [], marker="o", linestyle="", markerfacecolor=REPORTED,
             markeredgecolor=CARD, markeredgewidth=0.6, markersize=7.0,
             label="berichtet",
         ),
         Line2D(
             [], [], marker="o", linestyle="", markerfacecolor="none",
-            markeredgecolor=SLATE, markeredgewidth=1.1, markersize=6.5,
+            markeredgecolor=ESTIMATED, markeredgewidth=1.1, markersize=6.5,
             label="geschätzt",
         ),
         Line2D(
-            [], [], color=CORAL, lw=1.8, ls=(0, (5, 4)),
+            [], [], color=REPORTED, lw=1.8, ls=(0, (5, 4)),
             label="Median aller Modelle",
         ),
     ]
@@ -1021,8 +1025,8 @@ def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
                 (c - size / 2, r - size / 2),
                 size,
                 size,
-                facecolor=CORAL if rep else SLATE_LIGHT,
-                edgecolor=CARD if rep else SLATE_LIGHT,
+                facecolor=REPORTED if rep else ESTIMATED_LIGHT,
+                edgecolor=CARD if rep else ESTIMATED_LIGHT,
                 linewidth=0.5,
                 zorder=4 if rep else 3,
             )
@@ -1064,8 +1068,8 @@ def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
     ax.legend(
         handles=[
-            Patch(facecolor=CORAL, edgecolor=CARD, linewidth=0.5),
-            Patch(facecolor=SLATE_LIGHT, edgecolor=SLATE_LIGHT, linewidth=0.5),
+            Patch(facecolor=REPORTED, edgecolor=CARD, linewidth=0.5),
+            Patch(facecolor=ESTIMATED_LIGHT, edgecolor=ESTIMATED_LIGHT, linewidth=0.5),
         ],
         labels=[
             f"berichtet ({int(reported.sum())})",
@@ -1102,7 +1106,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
         va="top",
         ha="left",
         fontsize=13.0,
-        color=CORAL,
+        color=REPORTED,
         fontweight="bold",
     )
     fig.text(
@@ -1151,11 +1155,11 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
          f"von {_min_str} FLOP ({int(ctx.df['Day'].min().year)}) "
          f"bis {sci(ctx.df['compute'].max())} FLOP ({ctx.data_end.year})", INK),
         (fmt_de(ctx.doubling_months, 1), "Monate Verdopplungszeit",
-         f"der Frontier seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TEAL),
+         f"der Frontier seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TREND),
         (f"{100 * total_reported / len(ctx.df):.1f}".replace(".", ",") + " %",
-         f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", CORAL),
+         f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", REPORTED),
         (f"{gpu_years:,}".replace(",", "."), "H100-GPU-Jahre (≈)",
-         "für das größte Modell bei 1 PFLOP/s BF16 · 40 % Auslastung · eigene Rechnung", GOLD),
+         "für das größte Modell bei 1 PFLOP/s BF16 · 40 % Auslastung · eigene Rechnung", HIGHLIGHT),
     ]
     cell = 31.51 / 4.0
     for i, (number, line1, line2, colour) in enumerate(stats):
@@ -1237,7 +1241,7 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
             va="top",
             ha="left",
             fontsize=9.8,
-            color=CORAL,
+            color=REPORTED,
             fontweight="bold",
         )
         fig.text(
@@ -1293,7 +1297,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         "01 · FRONTIER",
         f"In {span_years} Jahren um {span_om} Größenordnungen gewachsen",
         f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
-        f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das graue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
+        f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
         title_size=36.0,
         subtitle_size=15.0,
     )
@@ -1329,7 +1333,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         TRANS_CARD,
         "04 · TRANSPARENZ",
         f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihren Compute",
-        "Jedes Quadrat ein Modell, chronologisch gereiht — rot = vom Entwickler berichtet.\n"
+        "Jedes Quadrat ein Modell, chronologisch gereiht — ocker = vom Entwickler berichtet.\n"
         "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
         title_size=27.0,
         subtitle_size=13.0,
@@ -1530,7 +1534,7 @@ def main() -> None:
                 kicker="01 · FRONTIER",
                 title=f"In {_span_years} Jahren um {_span_om} Größenordnungen gewachsen",
                 subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
-                f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das graue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
+                f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
                 draw_fn=draw_frontier,
                 title_size=36.0,
                 subtitle_size=15.0,
@@ -1575,7 +1579,7 @@ def main() -> None:
                 card=TRANS_CARD,
                 kicker="04 · TRANSPARENZ",
                 title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihren Compute",
-                subtitle="Jedes Quadrat ein Modell, chronologisch gereiht — rot = vom Entwickler berichtet.\n"
+                subtitle="Jedes Quadrat ein Modell, chronologisch gereiht — ocker = vom Entwickler berichtet.\n"
                 "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
                 draw_fn=draw_transparency,
                 title_size=27.0,
