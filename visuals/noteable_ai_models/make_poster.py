@@ -644,7 +644,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         (1947, 2012, None, "FRÜHE NETZE"),
         (2012, 2017, TREND, "DEEP LEARNING"),
         (2017, 2022, HIGHLIGHT, "TRANSFORMER"),
-        (2022, 2029, REPORTED, "FRONTIER-LLMs"),
+        (2022, 2029, REPORTED, "SPITZENMODELLE"),
     ]
     fig = ax.figure
     ax_pos = ax.get_position()
@@ -732,7 +732,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     callout = (
         f"Seit 2010: Verdopplung alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
         f"Vier Rechenvarianten ergeben {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
-        f"(Log-linearer Trend der Frontier, $R^2 = {r2_math}$)"
+        f"(Log-linearer Trend des Rekordwerts, $R^2 = {r2_math}$)"
     )
     ax.text(
         0.015,
@@ -756,7 +756,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
                markeredgecolor=ESTIMATED, markeredgewidth=0.9, markersize=6.5,
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
-        Line2D([], [], color=INK, lw=2.0, label="Frontier: größtes Modell bis dato"),
+        Line2D([], [], color=INK, lw=2.0, label="Rekordwert: größtes Modell bis dato"),
         Line2D([], [], color=TREND, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
         Patch(facecolor=ESTIMATED, alpha=0.18, label="Dokumentierte Schätzunsicherheit (bis Faktor 31)"),
     ]
@@ -1162,7 +1162,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
          f"von {_min_str} FLOP ({int(ctx.df['Day'].min().year)}) "
          f"bis {sci(ctx.df['compute'].max())} FLOP ({ctx.data_end.year})", INK),
         (fmt_de(ctx.doubling_months, 1), "Monate Verdopplungszeit",
-         f"der Frontier seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TREND),
+         f"des Rekordwerts seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TREND),
         (f"{100 * total_reported / len(ctx.df):.1f}".replace(".", ",") + " %",
          f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", REPORTED),
         (f"{gpu_years:,}".replace(",", "."), "H100-GPU-Jahre (≈)",
@@ -1234,7 +1234,7 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         (
             22.40,
             "METHODIK & GRENZEN",
-            f"Trend ab 2010: log-linearer Trend der Frontier (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
+            f"Trend ab 2010: log-linearer Trend des Rekordwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
             f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
             "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptdiagramm.\n"
             "Nur Modelle mit Compute-Wert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
@@ -1274,7 +1274,7 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
     fig.text(
         0.80 / fw,
         0.86 / fh,
-        f"Was folgt daraus? Die Frontier verdoppelt sich alle ~{fmt_de(ctx.doubling_months, 1)} Monate — doch nur "
+        f"Was folgt daraus? Der Rekordwert verdoppelt sich alle ~{fmt_de(ctx.doubling_months, 1)} Monate — doch nur "
         f"{int(ctx.df['reported'].sum())} von {len(ctx.df)} Modellen sind vom Entwickler gemeldet. "
         f"Geschwindigkeit ohne Prüfbarkeit ist kein Fortschritt.   ·   Zitiervorschlag: Epoch AI (2026), „Data on AI Models“, via Our World in Data · Stand {ctx.downloaded or '10. Dezember 2026'}",
         va="top",
@@ -1301,10 +1301,10 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         HERO_CARD,
-        "01 · FRONTIER",
-        f"In {span_years} Jahren rund {span_om}-mal verzehnfacht",
+        "01 · REKORDWERTE",
+        f"Der Rekordwert hat sich in {span_years} Jahren rund {span_om}-mal verzehnfacht",
         f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Compute.\n"
-        f"Die dunkle Linie ist die Frontier – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
+        f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
         title_size=36.0,
         subtitle_size=15.0,
     )
@@ -1538,10 +1538,10 @@ def main() -> None:
             dict(
                 filename="01_frontier",
                 card=HERO_CARD,
-                kicker="01 · FRONTIER",
-                title=f"In {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
+                kicker="01 · REKORDWERTE",
+                title=f"Der Rekordwert hat sich in {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
                 subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Compute.\n"
-                f"Die dunkle Linie ist die Frontier – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
+                f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
                 draw_fn=draw_frontier,
                 title_size=36.0,
                 subtitle_size=15.0,
