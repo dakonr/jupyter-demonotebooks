@@ -774,7 +774,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         borderpad=0.9,
     )
 
-    ax.set_ylabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=11.0 * fs, color=INK_SOFT, labelpad=12)
+    ax.set_ylabel("Trainings-Rechenleistung (FLOP, logarithmisch)", fontsize=11.0 * fs, color=INK_SOFT, labelpad=12)
     ax.set_xlabel("Erscheinungsjahr", fontsize=11.0 * fs, color=INK_SOFT, labelpad=10)
     ax.set_xticks(range(1950, 2030, 10))
     ax.set_xticklabels([str(y) for y in range(1950, 2030, 10)])
@@ -848,7 +848,7 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     ax.xaxis.set_major_formatter(FuncFormatter(log_tick))
     ax.minorticks_off()
     style_axes(ax, grid_axis="x", fontsize=10.2 * fs)
-    ax.set_xlabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
+    ax.set_xlabel("Trainings-Rechenleistung (FLOP, logarithmisch)", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
     ax.set_ylabel("Modell", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
 
     ax.legend(
@@ -986,7 +986,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"{d}er" for d in decades], fontsize=10.2 * fs)
-    ax.set_ylabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
+    ax.set_ylabel("Trainings-Rechenleistung (FLOP, logarithmisch)", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
 
 
 # ---------------------------------------------------------------------------
@@ -1158,13 +1158,13 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
     _cmin = ctx.df["compute"].min()
     _min_str = f"{int(_cmin)}" if _cmin < 1000 else sci(_cmin)
     stats = [
-        (str(span_om), "Größenordnungen",
+        (str(span_om), "Mal verzehnfacht",
          f"von {_min_str} FLOP ({int(ctx.df['Day'].min().year)}) "
          f"bis {sci(ctx.df['compute'].max())} FLOP ({ctx.data_end.year})", INK),
         (fmt_de(ctx.doubling_months, 1), "Monate Verdopplungszeit",
          f"des Rekordwerts seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TREND),
         (f"{100 * total_reported / len(ctx.df):.1f}".replace(".", ",") + " %",
-         f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", REPORTED),
+         f"von {len(ctx.df)} Modellen", "nennen ihre Trainings-Rechenleistung selbst", REPORTED),
         (f"{gpu_years:,}".replace(",", "."), "H100-GPU-Jahre (≈)",
          f"für {ctx.df.loc[ctx.df['compute'].idxmax(), 'Entity']} bei 1 PFLOP/s BF16 · 40 % Auslastung · eigene Rechnung", HIGHLIGHT),
     ]
@@ -1237,7 +1237,7 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
             f"Trend ab 2010: log-linearer Trend des Rekordwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
             f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
             "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptdiagramm.\n"
-            "Nur Modelle mit Compute-Wert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
+            "Nur Modelle mit Rechenleistungswert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
         ),
     ]
     for x, heading, body in columns:
@@ -1303,7 +1303,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         HERO_CARD,
         "01 · REKORDWERTE",
         f"Der Rekordwert hat sich in {span_years} Jahren rund {span_om}-mal verzehnfacht",
-        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Compute.\n"
+        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.\n"
         f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
         title_size=36.0,
         subtitle_size=15.0,
@@ -1315,8 +1315,8 @@ def draw_poster(ctx: Context) -> plt.Figure:
         TOP15_CARD,
         "02 · TOP 15",
         "Fast ausschließlich Schätzungen",
-        f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
-        f"wurden vom Entwickler berichtet.\n"
+        f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
+        f"hat der Entwickler berichtet.\n"
         f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
         title_size=27.0,
         subtitle_size=13.0,
@@ -1330,7 +1330,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         "03 · VERTEILUNG",
         "Auch typische Modelle werden größer",
         f"Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
-        f"Der typische Wert (Median) stieg seit den 1980ern um rund Faktor $10^{{{_med_om}}}$.",
+        f"Der typische Wert (Median) hat sich seit den 1980ern rund {_med_om}-mal verzehnfacht.",
         title_size=28.0,
         subtitle_size=13.0,
     )
@@ -1339,8 +1339,8 @@ def draw_poster(ctx: Context) -> plt.Figure:
         fig,
         TRANS_CARD,
         "04 · TRANSPARENZ",
-        f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihren Compute",
-        "Jedes Quadrat ein Modell, chronologisch gereiht — orange = vom Entwickler berichtet.\n"
+        f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
+        "Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler berichtet.\n"
         "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
         title_size=27.0,
         subtitle_size=13.0,
@@ -1540,7 +1540,7 @@ def main() -> None:
                 card=HERO_CARD,
                 kicker="01 · REKORDWERTE",
                 title=f"Der Rekordwert hat sich in {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
-                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Compute.\n"
+                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.\n"
                 f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
                 draw_fn=draw_frontier,
                 title_size=36.0,
@@ -1555,8 +1555,8 @@ def main() -> None:
                 card=TOP15_CARD,
                 kicker="02 · TOP 15",
                 title="Fast ausschließlich Schätzungen",
-                subtitle=f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
-                f"wurden vom Entwickler berichtet.\n"
+                subtitle=f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
+                f"hat der Entwickler berichtet.\n"
                 f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
                 draw_fn=draw_top15,
                 title_size=27.0,
@@ -1572,7 +1572,7 @@ def main() -> None:
                 kicker="03 · VERTEILUNG",
                 title="Auch typische Modelle werden größer",
                 subtitle="Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
-                f"Der typische Wert (Median) stieg seit den 1980ern um rund Faktor $10^{{{_med_om}}}$.",
+                f"Der typische Wert (Median) hat sich seit den 1980ern rund {_med_om}-mal verzehnfacht.",
                 draw_fn=draw_distribution,
                 title_size=28.0,
                 subtitle_size=13.0,
@@ -1585,8 +1585,8 @@ def main() -> None:
                 filename="04_transparenz",
                 card=TRANS_CARD,
                 kicker="04 · TRANSPARENZ",
-                title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihren Compute",
-                subtitle="Jedes Quadrat ein Modell, chronologisch gereiht — orange = vom Entwickler berichtet.\n"
+                title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
+                subtitle="Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler berichtet.\n"
                 "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
                 draw_fn=draw_transparency,
                 title_size=27.0,
