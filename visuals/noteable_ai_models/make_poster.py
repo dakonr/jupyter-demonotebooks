@@ -620,9 +620,12 @@ HERO_ANNOTATIONS = [
     {
         "entity": "Theseus",
         # Text is derived from the data in draw_frontier; value here is a fallback.
+        # Label sits centred ABOVE the point, clear of the uncertainty band
+        # (band top = frontier x31 ~ 1,2 x 10^3 at this point), so all
+        # candidate offsets keep the box above the band.
         "text": "Theseus",
-        "ha": "left",
-        "offsets": [(18, 18), (18, -28), (-18, 18), (44, 0), (-18, -28)],
+        "ha": "center",
+        "offsets": [(0, 58), (0, 78), (-26, 64), (26, 64), (0, 98), (-44, 44)],
         "weight": "bold",
     },
 ]
@@ -803,7 +806,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     top = ctx.df.nlargest(15, "compute").reset_index(drop=True)
     y = np.arange(len(top))
-    xmin, xmax = 1.0e24, 3.0e27
+    xmin, xmax = 1.0e25, 3.0e27
 
     # Lollipop, not bars: on a logarithmic axis the LENGTH of a bar encodes no
     # meaningful ratio (a bar twice as long can be 40× the value), so the dot
@@ -841,7 +844,7 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             zorder=6,
         )
 
-    ax.xaxis.set_major_locator(FixedLocator([1e24, 1e25, 1e26, 1e27]))
+    ax.xaxis.set_major_locator(FixedLocator([1e25, 1e26, 1e27]))
     ax.xaxis.set_major_formatter(FuncFormatter(log_tick))
     ax.minorticks_off()
     style_axes(ax, grid_axis="x", fontsize=10.2 * fs)
@@ -858,11 +861,15 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         loc="upper center",
         bbox_to_anchor=(0.5, 1.0),
         ncol=2,
-        frameon=False,
+        frameon=True,
+        facecolor=CARD,
+        edgecolor=RULE,
+        framealpha=0.96,
         fontsize=9.6 * fs,
         handlelength=1.0,
         handleheight=0.9,
         columnspacing=1.6,
+        borderpad=0.7,
     )
 
 

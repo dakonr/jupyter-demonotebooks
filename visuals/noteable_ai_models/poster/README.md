@@ -1,9 +1,9 @@
 # Die Rechenleistung, die KI groß machte
 
 Druckfertiges A1-Querformat-Poster (841 × 594 mm) über 546 bemerkenswerte
-KI-Modelle von 1950 bis 2026. Institutionelle Gestaltung auf kühlem
-Neutralgrund: Berkeley Blue und EC-Blau als Anker, Ockergold für berichtete
-Werte, tiefes Grün für den Trend. Alle Texte auf Deutsch, Modellnamen
+KI-Modelle von 1950 bis 2026. Kontraststarke Signal-Palette auf tieferem
+Mistblau-Grund: Signalorange für berichtete Werte, Kobaltblau für
+geschätzte, Smaragd für den Trend. Alle Texte auf Deutsch, Modellnamen
 bleiben unverändert.
 
 ## Dateien
@@ -103,13 +103,13 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
   Punktes trägt den Wert, der Stamm führt nur das Auge.
 - **Jahrzehnte:** 1950er bis 2020er; die 2020er umfassen 2020–2026.
   Balken zeigen das 25.–75.-Perzentil, dünne Linien das 10.–90.-Perzentil;
-  die ockerfarbene gestrichelte Querlinie markiert einen globalen Median
+  die orange gestrichelte Querlinie markiert einen globalen Median
   (≈1,8 × 10²¹ FLOP). Achtung Abdeckungsbias: Die Zahl der Modelle je
   Jahrzehnt wächst von 4 (1950er) auf 333 (2020er) – ein Teil des Anstiegs
   spiegelt die wachsende Erfassung durch Epoch AI, nicht nur wachsenden
   Compute. Die 1970er haben nur n = 1.
 - **Transparenz-Panel:** **Einheitschart** – ein Quadrat je Modell (546),
-  chronologisch gereiht, vom Entwickler berichtete Werte in Ocker. Das
+  chronologisch gereiht, vom Entwickler berichtete Werte in Orange. Das
   macht „30 von 546“ wörtlich sichtbar und zeigt zugleich, wann die wenigen
   Berichte auftreten. (Ein gestapelter Balken auf einer 0–100-%-Achse würde
   über 90 % der Fläche an die uninteressante Mehrheit verschwenden.)
@@ -122,17 +122,18 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
 ## Gestaltung
 
 - Format: A1 quer, 841 × 594 mm; Beschnitt und Ränder sind im PDF enthalten.
-- Farben: Papier `#EEF1F5`, Karten `#FFFFFF`, Tinte (Berkeley Blue)
-  `#003262`, Sekundärtext `#33475E`, Hinweisgrau `#5A6B7E`,
-  berichtet Ocker `#8F5E00`, geschätzt EC-Blau `#004494` (hell `#A9C2DE`),
-  Trend Berkeley-Grün `#00553A`, Eigenrechnung Mittelblau `#33659C`.
-  Die Palette folgt institutionellen Vorbildern (Farbskala der Europäischen
-  Kommission, UC Berkeley Blue/Gold) und ist auf Farbfehlsichtigkeit
-  abgestimmt: Das Schlüsselpaar Ocker (berichtet) vs. Blau (geschätzt) liegt
-  auf der Blau-Gelb-Achse und bleibt unter simulierter Deuteranopie,
-  Protanopie und Tritanopie getrennt; zusätzlich unterscheiden sich die
-  Kategorien über **Helligkeit und Form** (gefüllt vs. Ring). Alle
-  Textfarben erreichen ≥ 4,5:1 Kontrast auf Weiß (WCAG AA).
+- Farben: Papier `#DFEAF6`, Karten `#FFFFFF` mit Kante `#8FA9C4`,
+  Tinte `#0A2540`, Sekundärtext `#2E4A67`, Hinweisgrau `#4B6076`,
+  berichtet Signalorange `#B34700`, geschätzt Kobaltblau `#0057D9`
+  (hell `#7FA9DC`), Trend Smaragd `#00705A`, Eigenrechnung Magenta
+  `#C2185B`. Die „Signal“-Palette trennt zuerst Figur und Grund (deeper
+  Mistblau-Grund, dunklere Texte und Kanten, kräftigere Bänder) und setzt
+  dann gesättigte, in Helligkeit und Farbton gespreizte Signalfarben ein.
+  Das Schlüsselpaar Orange (berichtet) vs. Kobaltblau (geschätzt) bleibt
+  unter simulierter Deuteranopie, Protanopie und Tritanopie getrennt;
+  zusätzlich unterscheiden sich die Kategorien über **Helligkeit und Form**
+  (gefüllt vs. Ring). Alle Textfarben erreichen ≥ 4,5:1 Kontrast auf Weiß
+  (WCAG AA), das Hinweisgrau auf dem Papier 5,3:1.
 - Aufbau: Kopf mit Titel und vier Kennzahlen, Frontier-Hero, Top-15-Lollipop,
   Verteilungs-Panel und Transparenz-Einheitschart, Fuß mit Quelle, Lesehilfe,
   Methodik und einem Fazit („Was folgt daraus?“). Das Poster ist als
