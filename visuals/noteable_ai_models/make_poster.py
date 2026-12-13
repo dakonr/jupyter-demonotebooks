@@ -730,7 +730,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     lo, hi = ctx.doubling_range
     r2_math = fmt_de(ctx.r2, 2).replace(",", "{,}")
     callout = (
-        f"Seit 2010: ×2 alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
+        f"Seit 2010: Verdopplung alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
         f"Vier Rechenvarianten ergeben {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
         f"(Log-linearer Trend der Frontier, $R^2 = {r2_math}$)"
     )
@@ -775,7 +775,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     )
 
     ax.set_ylabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=11.0 * fs, color=INK_SOFT, labelpad=12)
-    ax.set_xlabel("Publikationsdatum", fontsize=11.0 * fs, color=INK_SOFT, labelpad=10)
+    ax.set_xlabel("Erscheinungsjahr", fontsize=11.0 * fs, color=INK_SOFT, labelpad=10)
     ax.set_xticks(range(1950, 2030, 10))
     ax.set_xticklabels([str(y) for y in range(1950, 2030, 10)])
 
@@ -849,6 +849,7 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     ax.minorticks_off()
     style_axes(ax, grid_axis="x", fontsize=10.2 * fs)
     ax.set_xlabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
+    ax.set_ylabel("Modell", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
 
     ax.legend(
         handles=[
@@ -985,7 +986,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"{d}er" for d in decades], fontsize=10.2 * fs)
-    ax.set_ylabel("Trainings-Compute (FLOP, log)", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
+    ax.set_ylabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
 
 
 # ---------------------------------------------------------------------------
@@ -1233,9 +1234,9 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         (
             22.40,
             "METHODIK & GRENZEN",
-            f"Trend ab 2010: exponentieller Fit an die Frontier (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
+            f"Trend ab 2010: log-linearer Trend der Frontier (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
             f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
-            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptchart.\n"
+            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptdiagramm.\n"
             "Nur Modelle mit Compute-Wert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
         ),
     ]
@@ -1301,8 +1302,8 @@ def draw_poster(ctx: Context) -> plt.Figure:
         fig,
         HERO_CARD,
         "01 · FRONTIER",
-        f"In {span_years} Jahren um {span_om} Größenordnungen gewachsen",
-        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
+        f"In {span_years} Jahren rund {span_om}-mal verzehnfacht",
+        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Compute.\n"
         f"Die dunkle Linie ist die Frontier – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
         title_size=36.0,
         subtitle_size=15.0,
@@ -1313,7 +1314,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         fig,
         TOP15_CARD,
         "02 · TOP 15",
-        "Ganz oben: fast nur Schätzungen",
+        "Fast ausschließlich Schätzungen",
         f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
         f"wurden vom Entwickler berichtet.\n"
         f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
@@ -1327,9 +1328,9 @@ def draw_poster(ctx: Context) -> plt.Figure:
         fig,
         DIST_CARD,
         "03 · VERTEILUNG",
-        "Nicht nur die Spitze wächst",
+        "Auch typische Modelle werden größer",
         f"Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
-        f"Der typische Wert (Median) stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
+        f"Der typische Wert (Median) stieg seit den 1980ern um rund Faktor $10^{{{_med_om}}}$.",
         title_size=28.0,
         subtitle_size=13.0,
     )
@@ -1538,8 +1539,8 @@ def main() -> None:
                 filename="01_frontier",
                 card=HERO_CARD,
                 kicker="01 · FRONTIER",
-                title=f"In {_span_years} Jahren um {_span_om} Größenordnungen gewachsen",
-                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
+                title=f"In {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
+                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Compute.\n"
                 f"Die dunkle Linie ist die Frontier – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
                 draw_fn=draw_frontier,
                 title_size=36.0,
@@ -1553,7 +1554,7 @@ def main() -> None:
                 filename="02_top15",
                 card=TOP15_CARD,
                 kicker="02 · TOP 15",
-                title="Ganz oben: fast nur Schätzungen",
+                title="Fast ausschließlich Schätzungen",
                 subtitle=f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
                 f"wurden vom Entwickler berichtet.\n"
                 f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
@@ -1569,9 +1570,9 @@ def main() -> None:
                 filename="03_verteilung",
                 card=DIST_CARD,
                 kicker="03 · VERTEILUNG",
-                title="Nicht nur die Spitze wächst",
+                title="Auch typische Modelle werden größer",
                 subtitle="Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
-                f"Der typische Wert (Median) stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
+                f"Der typische Wert (Median) stieg seit den 1980ern um rund Faktor $10^{{{_med_om}}}$.",
                 draw_fn=draw_distribution,
                 title_size=28.0,
                 subtitle_size=13.0,
