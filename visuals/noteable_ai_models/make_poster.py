@@ -264,7 +264,7 @@ def new_figure(width_in: float = W, height_in: float = H) -> plt.Figure:
 
 
 def add_card(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
-    """Draw a subtle paper card and a short ochre rule at its top edge."""
+    """Draw a subtle paper card."""
     fw, fh = fig.get_figwidth(), fig.get_figheight()
     x, y, w, h = rect
     fig.patches.append(
@@ -277,17 +277,6 @@ def add_card(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
             edgecolor=RULE,
             linewidth=0.6,
             zorder=-100,
-        )
-    )
-    fig.add_artist(
-        Line2D(
-            [x / fw, (x + min(1.35, 0.22 * w)) / fw],
-            [(y + h) / fh, (y + h) / fh],
-            transform=fig.transFigure,
-            color=REPORTED,
-            linewidth=2.6,
-            solid_capstyle="butt",
-            zorder=-90,
         )
     )
 
@@ -327,34 +316,25 @@ def fit_fontsize(text: str, width_in: float, size: float, floor: float = 10.0) -
 def draw_panel_header(
     fig: plt.Figure,
     card: tuple[float, float, float, float],
-    kicker: str,
     title: str,
     subtitle: str,
     *,
     title_size: float = 24.0,
     subtitle_size: float = 11.5,
 ) -> float:
-    """Draw kicker/title/subtitle at the top of a card. Returns subtitle bottom (inches)."""
+    """Draw title/subtitle at the top of a card. Returns subtitle bottom (inches)."""
     fw, fh = fig.get_figwidth(), fig.get_figheight()
     x, y, w, h = card
     top = y + h
 
-    title_size = fit_fontsize(title, w * 0.98, title_size, floor=15.0)
-    subtitle_size = min(subtitle_size, fit_fontsize(subtitle, w * 0.98, subtitle_size, floor=8.0))
+    # Left inset so header text does not touch the card frame.
+    inset = 0.22
+    title_size = fit_fontsize(title, (w - inset) * 0.98, title_size, floor=15.0)
+    subtitle_size = min(subtitle_size, fit_fontsize(subtitle, (w - inset) * 0.98, subtitle_size, floor=8.0))
 
     fig.text(
-        x / fw,
-        (top - 0.10) / fh,
-        kicker,
-        va="top",
-        ha="left",
-        fontsize=11.0,
-        color=REPORTED,
-        fontweight="bold",
-    )
-    fig.text(
-        x / fw,
-        (top - 0.37) / fh,
+        (x + inset) / fw,
+        (top - 0.18) / fh,
         title,
         va="top",
         ha="left",
@@ -363,9 +343,9 @@ def draw_panel_header(
         fontweight="bold",
     )
     title_height = title_size / 72.0 * 1.12
-    subtitle_top = top - 0.37 - title_height - 0.08
+    subtitle_top = top - 0.18 - title_height - 0.08
     fig.text(
-        x / fw,
+        (x + inset) / fw,
         subtitle_top / fh,
         subtitle,
         va="top",
@@ -1301,7 +1281,6 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         HERO_CARD,
-        "01 · REKORDWERTE",
         f"Der Rekordwert hat sich in {span_years} Jahren rund {span_om}-mal verzehnfacht",
         f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.\n"
         f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
@@ -1313,7 +1292,6 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         TOP15_CARD,
-        "02 · TOP 15",
         "Fast ausschließlich Schätzungen",
         f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
         f"hat der Entwickler berichtet.\n"
@@ -1327,7 +1305,6 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         DIST_CARD,
-        "03 · VERTEILUNG",
         "Auch typische Modelle werden größer",
         f"Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
         f"Der typische Wert (Median) hat sich seit den 1980ern rund {_med_om}-mal verzehnfacht.",
@@ -1338,7 +1315,6 @@ def draw_poster(ctx: Context) -> plt.Figure:
     draw_panel_header(
         fig,
         TRANS_CARD,
-        "04 · TRANSPARENZ",
         f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
         "Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler berichtet.\n"
         "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
@@ -1363,7 +1339,6 @@ def draw_poster(ctx: Context) -> plt.Figure:
 def draw_single_panel(
     ctx: Context,
     card: tuple[float, float, float, float],
-    kicker: str,
     title: str,
     subtitle: str,
     draw_fn,
@@ -1382,7 +1357,6 @@ def draw_single_panel(
     draw_panel_header(
         fig,
         inner,
-        kicker,
         title,
         subtitle,
         title_size=title_size,
@@ -1392,7 +1366,7 @@ def draw_single_panel(
     draw_fn(ax, ctx, fs=1.2)
     # Source line so the panel stands alone when separated from the poster.
     fig.text(
-        margin / fig.get_figwidth(),
+        (margin + 0.22) / fig.get_figwidth(),
         0.22 / fig.get_figheight(),
         f"Epoch AI (2026), „Data on AI Models“, via Our World in Data · CC BY 4.0 · Stand {ctx.downloaded or '10. Dezember 2026'}",
         va="bottom",
@@ -1538,7 +1512,6 @@ def main() -> None:
             dict(
                 filename="01_frontier",
                 card=HERO_CARD,
-                kicker="01 · REKORDWERTE",
                 title=f"Der Rekordwert hat sich in {_span_years} Jahren rund {_span_om}-mal verzehnfacht",
                 subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Jahr und Trainings-Rechenleistung.\n"
                 f"Die dunkle Linie ist der Rekordwert – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
@@ -1553,7 +1526,6 @@ def main() -> None:
             dict(
                 filename="02_top15",
                 card=TOP15_CARD,
-                kicker="02 · TOP 15",
                 title="Fast ausschließlich Schätzungen",
                 subtitle=f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
                 f"hat der Entwickler berichtet.\n"
@@ -1569,7 +1541,6 @@ def main() -> None:
             dict(
                 filename="03_verteilung",
                 card=DIST_CARD,
-                kicker="03 · VERTEILUNG",
                 title="Auch typische Modelle werden größer",
                 subtitle="Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
                 f"Der typische Wert (Median) hat sich seit den 1980ern rund {_med_om}-mal verzehnfacht.",
@@ -1584,7 +1555,6 @@ def main() -> None:
             dict(
                 filename="04_transparenz",
                 card=TRANS_CARD,
-                kicker="04 · TRANSPARENZ",
                 title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
                 subtitle="Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler berichtet.\n"
                 "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
@@ -1603,7 +1573,6 @@ def main() -> None:
             fig = draw_single_panel(
                 ctx,
                 spec["card"],
-                spec["kicker"],
                 spec["title"],
                 spec["subtitle"],
                 spec["draw_fn"],
