@@ -1,0 +1,6 @@
+RFM Gini: 0.7017
+Selected K: 3
+Bootstrap ARI mean: 0.9790
+Logit AUC: 0.9812
+KM-GMM ARI: 0.4591
+At-risk revenue: 14574109.06

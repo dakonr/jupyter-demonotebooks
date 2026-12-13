@@ -1,0 +1,11 @@
+Action_Segment;priority;action;urgency;channel;kpi;N;Revenue_EUR;Pct_Revenue;Avg_Recency_Days;Avg_Frequency
+A1. Active Major Donors;100;Personal RM + legacy/major-gift ask;Immediate;Phone/Visit;Retain 95%, upgrade 15%;20465;29134710,78;38,67;57,29;29,06
+A2. Lapsed Major Donors (Win-back);95;Personal win-back call, bespoke impact report;Immediate;Phone/Visit;Win back 15% = recover €X00k+;4423;8686316,98;11,53;818,35;19,52
+A4. Slipping Loyalists (save now);88;"""We miss you"" + matching-gift offer before lapse deepens";This quarter;Phone+Email;Save 25% from lapsing;1087;209685,94;0,28;53,91;8,74
+A3. Lapsed High-Value;82;Segmented win-back series, survey for reason;This quarter;Email+Mail;Reactivate 10%;46761;8609954,76;11,43;903,64;7,95
+A6. Recent Light Donors (2nd gift);70;2nd-gift journey within 60 days, show impact;Next 60 days;Email+SMS;35% make 2nd gift;54156;4593589,97;6,1;102,01;2,48
+B1. Active Mid-Value;55;Regular nurture + annual upgrade ask;Ongoing;Email;Maintain, 10% upgrade;93744;18367640,06;24,38;118,35;11,89
+A7. New/Recent Micro Donors;45;Welcome series, low-friction 2nd ask;Next 60 days;Email;25% make 2nd gift;18887;325065,12;0,43;109,1;1,52
+C1. Dormant Mid-Value (low-cost reactivation);30;Low-cost digital reactivation campaign;Opportunistic;Email only;5% reactivate;21916;1570217,44;2,08;1209,37;3,64
+B2. Active Low-Value (automate);25;Automated newsletter, annual appeal;Ongoing;Automated email;Reduce cost-to-serve;42016;1138540,86;1,51;414,75;2,96
+C2. Dormant Low-Value (suppress);5;"Suppress from paid campaigns; annual postal only if cheap";None;None/Annual;Save mailing cost;103279;2702306,1;3,59;1243,36;1,98

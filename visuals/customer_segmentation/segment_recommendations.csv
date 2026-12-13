@@ -1,0 +1,8 @@
+Segment;Priority;Count;Revenue_Share;Action
+Champions (RFM);HIGH - Retain & Grow;86379;53.7%;Exclusive recognition program, early access to campaigns, personalized impact reports, upgrade requests (recurring donations), ambassador/referral program.
+Loyal Customers (RFM);HIGH - Strengthen Loyalty;22235;11.9%;Regular impact updates, loyalty tiers with benefits, cross-sell merchandise, encourage recurring donation setup.
+At Risk (RFM);CRITICAL - Win Back;47351;11.4%;"Urgent re-engagement campaign: ""We miss you"" emails, special matching gift offers, phone outreach for high-value, survey to understand lapse reasons."
+Lost (RFM);LOW - Reactivate Selectively;75996;2.2%;Low-cost digital reactivation (email/social), test win-back offers, focus only on those with historically high monetary value.
+New Customers (RFM);HIGH - Onboard & Convert;22985;0.8%;Welcome series (impact story, org transparency), second-donation incentive, merchandise offer, move to recurring giving.
+High-Value Loyalists (K-Means);HIGH - Premium Stewardship;25767;14.3%;Major donor program, personalized stewardship, legacy giving discussions, exclusive events, impact investment opportunities.
+High-Value Loyalists (K-Means);HIGH - Premium Stewardship;271;10.3%;Major donor program, personalized stewardship, legacy giving discussions, exclusive events, impact investment opportunities.

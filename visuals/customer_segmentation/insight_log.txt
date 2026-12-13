@@ -1,0 +1,14 @@
+total_revenue=75338028.01
+active_2015=224889
+active_2019=182217
+new_2016=75695
+new_2019=28655
+lost_2015_not_2019=122012
+lost_2015_not_2019_rev2015=8578297.91
+top20_2019_share=0.2267
+mega_2019_share=0.3295
+mega_2019_n=805
+hidden_pool_n=106427
+hidden_pool_rev=22099547.65
+best_k=3
+bootstrap_ari_mean=0.9855

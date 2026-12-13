@@ -1,0 +1,6 @@
+KMeans_Cluster;Count;Avg_Recency;Avg_Frequency;Avg_Monetary;Avg_AvgDonation;Avg_ActiveYears;Avg_Consistency;Avg_Trend;Avg_Age;Pct_Female;Pct_Merch;Total_Revenue;Pct_of_Customers;Pct_of_Revenue;Segment_Name
+0,0;194858;599,43;4,91;95,85;22,31;2,5;0,5;-3,34;69,77;53,2;0,05;18676867,07;47,9;24,8;Cluster_0.0
+1,0;194;494,5;22,0;16676,88;2419,21;3,6;0,72;-1422,25;68,1;33,51;0,13;3235313,9;0,0;4,3;Cluster_1.0
+2,0;25767;68,78;11,42;417,77;66,94;3,45;0,69;26,91;66,83;46,11;0,06;10764749,34;6,3;14,3;High-Value Loyalists
+3,0;271;77,73;13,61;28698,79;7658,89;3,27;0,65;3911,2;63,48;34,69;0,07;7777372,6;0,1;10,3;High-Value Loyalists
+4,0;30153;393,09;27,87;592,21;36,17;4,09;0,82;-34,43;76,11;50,58;0,19;17857017,73;7,4;23,7;Cluster_4.0
