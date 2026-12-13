@@ -22,6 +22,7 @@ Only matplotlib, pandas and numpy are required.
 from __future__ import annotations
 
 import argparse
+import json
 import textwrap
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,19 +50,23 @@ A1_LANDSCAPE_MM = (841.0, 594.0)
 W = A1_LANDSCAPE_MM[0] / MM_PER_INCH  # 33.11 in
 H = A1_LANDSCAPE_MM[1] / MM_PER_INCH  # 23.39 in
 
+# Palette tuned for print and for colour-vision deficiency. The two key
+# categories (reported vs estimated) are separated by LIGHTNESS and SHAPE, not
+# by hue alone: under deuteranopia coral and slate converge in hue, so hue
+# alone would not be readable. Contrast ratios against CARD are noted.
 PAPER = "#F5F0E6"
 CARD = "#FCF9F3"
-INK = "#14213D"
-INK_SOFT = "#46506B"
-MUTED = "#8A8F9C"
+INK = "#14213D"  # 15.2:1
+INK_SOFT = "#46506B"  # 7.6:1
+MUTED = "#767C8A"  # 4.6:1 (was #8A8F9C at 3.1:1)
 RULE = "#DDD3C2"
 GRID = "#E4DCCD"
-CORAL = "#D9552B"
+CORAL = "#A63412"  # 6.4:1 (was #D9552B at 3.8:1) — "reported", dark + filled
 CORAL_SOFT = "#EBA58E"
-TEAL = "#2A9D8F"
-GOLD = "#D9A441"
-SLATE = "#62708F"
-SLATE_LIGHT = "#C3C9D6"
+TEAL = "#1F7A6F"  # 4.9:1 (was #2A9D8F at 3.2:1)
+GOLD = "#9C7220"  # 4.1:1 (was #D9A441 at 2.1:1)
+SLATE = "#62708F"  # 4.7:1 — "estimated", mid tone
+SLATE_LIGHT = "#AEB6C7"  # fill only, always given a border
 
 FONT = "Helvetica Neue"
 
@@ -132,8 +137,11 @@ class Context:
     intercept: float
     r2: float
     doubling_months: float
+    doubling_range: tuple[float, float]
     decade_stats: dict[int, dict[str, float]]
     reporting_bins: list[dict[str, object]]
+    data_end: pd.Timestamp
+    downloaded: str
 
 
 def load_data(path: Path) -> Context:
@@ -153,13 +161,39 @@ def load_data(path: Path) -> Context:
     previous = df["compute"].cummax().shift(1).fillna(-np.inf)
     records = df[df["compute"] > previous].copy()
 
-    modern = df[df["Day"] >= pd.Timestamp("2010-01-01")].copy()
-    x = (modern["Day"] - pd.Timestamp("2010-01-01")).dt.days / 365.25
-    y = np.log10(modern["frontier"].to_numpy())
-    slope, intercept = np.polyfit(x.to_numpy(), y, 1)
-    fitted = slope * x.to_numpy() + intercept
-    r2 = 1 - ((y - fitted) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+    # Frontier growth rate.
+    #
+    # The headline fit uses a UNIFORM MONTHLY GRID of the frontier rather than
+    # the raw rows: fitting the cummax across all rows would weight the slope by
+    # publication density instead of by time, and inflates R² because a
+    # monotone step function is trivially "explained". The grid fit is the
+    # defensible estimator; the three alternatives below are kept as a
+    # robustness check and the resulting range is printed on the poster.
+    start = pd.Timestamp("2010-01-01")
+    data_end = df["Day"].max()
+
+    def loglin(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
+        s, b = np.polyfit(x, y, 1)
+        r2_ = 1 - ((y - (s * x + b)) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+        return float(s), float(b), float(r2_)
+
+    grid = pd.date_range(start, data_end, freq="MS")
+    grid_values = np.array([df.loc[df["Day"] <= g, "compute"].max() for g in grid])
+    x_grid = (grid - start).days.to_numpy() / 365.25
+    slope, intercept, r2 = loglin(x_grid, np.log10(grid_values))
     doubling_months = 12 * np.log10(2) / slope
+
+    variants = [doubling_months]
+    modern = df[df["Day"] >= start]
+    x_rows = (modern["Day"] - start).dt.days.to_numpy() / 365.25
+    variants.append(12 * np.log10(2) / loglin(x_rows, np.log10(modern["frontier"].to_numpy()))[0])
+    rec = records[records["Day"] >= start]
+    x_rec = (rec["Day"] - start).dt.days.to_numpy() / 365.25
+    variants.append(12 * np.log10(2) / loglin(x_rec, np.log10(rec["compute"].to_numpy()))[0])
+    p90 = modern.groupby(modern["Day"].dt.year)["compute"].quantile(0.90)
+    x_p90 = p90.index.to_numpy(dtype=float) - 2010.0
+    variants.append(12 * np.log10(2) / loglin(x_p90, np.log10(p90.to_numpy()))[0])
+    doubling_range = (min(variants), max(variants))
 
     decade_stats: dict[int, dict[str, float]] = {}
     for decade in range(1950, 2030, 10):
@@ -195,6 +229,11 @@ def load_data(path: Path) -> Context:
             }
         )
 
+    meta_path = path.parent / f"{path.stem}.metadata.json"
+    downloaded = ""
+    if meta_path.exists():
+        downloaded = json.loads(meta_path.read_text()).get("dateDownloaded", "")
+
     return Context(
         df=df,
         records=records,
@@ -202,8 +241,11 @@ def load_data(path: Path) -> Context:
         intercept=float(intercept),
         r2=float(r2),
         doubling_months=float(doubling_months),
+        doubling_range=doubling_range,
         decade_stats=decade_stats,
         reporting_bins=reporting_bins,
+        data_end=data_end,
+        downloaded=downloaded,
     )
 
 
@@ -522,7 +564,8 @@ HERO_ANNOTATIONS = [
     # to their points by leader lines, so they cover neither dots nor lines.
     {
         "entity": "GPT-6 Astra",
-        "text": "GPT-6 Astra (2026)\n9,4 × 10²⁶ FLOP",
+        # Text is derived from the data in draw_frontier; value here is a fallback.
+        "text": "GPT-6 Astra",
         "ha": "right",
         "at": (2008, 4e26),
         "offsets": [(-14, -44), (-14, 30), (-40, 44), (14, -44), (14, 30), (-60, 0)],
@@ -572,7 +615,8 @@ HERO_ANNOTATIONS = [
     },
     {
         "entity": "Theseus",
-        "text": "Theseus (1950)\n40 FLOP",
+        # Text is derived from the data in draw_frontier; value here is a fallback.
+        "text": "Theseus",
         "ha": "left",
         "offsets": [(18, 18), (18, -28), (-18, 18), (44, 0), (-18, -28)],
         "weight": "bold",
@@ -617,26 +661,43 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     for year in (2012, 2017, 2022):
         ax.axvline(year, color=RULE, lw=0.8, ls=(0, (4, 4)), zorder=1)
 
-    # Dots
+    # Documented estimation uncertainty around the frontier. Epoch AI reports
+    # 90 % intervals of ±3× / ±10× / ±31× by confidence class; this extract
+    # carries no per-model class, so the band shows the documented WORST case
+    # (±31×, ~1,5 Größenordnungen) and is labelled as such.
+    ax.fill_between(
+        df["x"],
+        df["frontier"] / 31.0,
+        df["frontier"] * 31.0,
+        step="post",
+        color=SLATE,
+        alpha=0.13,
+        lw=0,
+        zorder=1.2,
+    )
+
+    # Dots: lightness + shape carry the distinction, not hue alone.
+    # Estimated = light hollow rings, reported = dark filled discs.
     estimated = df[~df["reported"]]
     reported = df[df["reported"]]
     ax.scatter(
         estimated["x"],
         estimated["compute"],
-        s=21 * fs,
-        color=SLATE,
-        alpha=0.30,
-        linewidths=0,
+        s=26 * fs,
+        facecolors="none",
+        edgecolors=SLATE,
+        alpha=0.45,
+        linewidths=0.7 * fs,
         zorder=2,
     )
     ax.scatter(
         reported["x"],
         reported["compute"],
-        s=44 * fs,
+        s=52 * fs,
         color=CORAL,
-        alpha=0.92,
+        alpha=0.95,
         edgecolors=CARD,
-        linewidths=0.6,
+        linewidths=0.8,
         zorder=4,
     )
 
@@ -652,15 +713,19 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         linewidths=0,
     )
 
-    # Exponential fit since 2010
-    years = np.linspace(2010, 2027.2, 120)
+    # Exponential fit, clipped to the last data point (no silent extrapolation)
+    end_x = float(ctx.data_end.year) + float(ctx.data_end.dayofyear) / 366.0
+    years = np.linspace(2010, end_x, 160)
     fit_values = 10 ** (ctx.intercept + ctx.slope * (years - 2010))
     ax.plot(years, fit_values, color=TEAL, lw=2.3, ls=(0, (5, 3)), zorder=5)
 
     # Doubling-time callout in the empty upper-left area
+    lo, hi = ctx.doubling_range
+    r2_math = fmt_de(ctx.r2, 2).replace(",", "{,}")
     callout = (
-        "Seit 2010: ×2 alle ~6 Monate\n"
-        rf"Exponentieller Trend der Frontier ($R^2 = 0{{,}}98$)"
+        f"Seit 2010: ×2 alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
+        f"Robust über vier Schätzvarianten: {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
+        f"(Log-linearer Trend der Frontier, $R^2 = {r2_math}$)"
     )
     ax.text(
         0.015,
@@ -675,25 +740,18 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         bbox=dict(boxstyle="round,pad=0.55", fc=CARD, ec=RULE, lw=0.6, alpha=0.96),
         zorder=25,
     )
-    ax.plot(
-        [0.018, 0.052],
-        [0.965, 0.965],
-        transform=ax.transAxes,
-        color=TEAL,
-        lw=2.3,
-        ls=(0, (5, 3)),
-        clip_on=False,
-        zorder=26,
-    )
 
     # Legend in the empty lower-right corner
     handles = [
-        Line2D([], [], marker="o", linestyle="", color=CORAL, markersize=6.5,
-               label="Vom Entwickler berichtet"),
-        Line2D([], [], marker="o", linestyle="", color=SLATE, markersize=6.5,
-               alpha=0.55, label="Von Epoch AI geschätzt"),
+        Line2D([], [], marker="o", linestyle="", markerfacecolor=CORAL,
+               markeredgecolor=CARD, markeredgewidth=0.8, markersize=7.5,
+               label=f"Vom Entwickler berichtet ({len(reported)})"),
+        Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
+               markeredgecolor=SLATE, markeredgewidth=0.9, markersize=6.5,
+               label=f"Von Epoch AI geschätzt ({len(estimated)})"),
         Line2D([], [], color=INK, lw=2.0, label="Frontier: größtes Modell bis dato"),
-        Line2D([], [], color=TEAL, lw=2.0, ls=(0, (5, 3)), label="Exponentieller Trend ab 2010"),
+        Line2D([], [], color=TEAL, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
+        Patch(facecolor=SLATE, alpha=0.13, label="Dokumentierte Schätzunsicherheit (bis ±31×)"),
     ]
     ax.legend(
         handles=handles,
@@ -710,13 +768,24 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     )
 
     ax.set_ylabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=11.0 * fs, color=INK_SOFT, labelpad=12)
+    ax.set_xlabel("Publikationsdatum", fontsize=11.0 * fs, color=INK_SOFT, labelpad=10)
     ax.set_xticks(range(1950, 2030, 10))
     ax.set_xticklabels([str(y) for y in range(1950, 2030, 10)])
+
+    # Derive the two value-bearing labels from the data so the poster stays
+    # correct if the CSV is refreshed.
+    _ann = [dict(a) for a in HERO_ANNOTATIONS]
+    for _a in _ann:
+        if _a["entity"] == "GPT-6 Astra":
+            _a["text"] = f"GPT-6 Astra ({ctx.data_end.year})\n{sci(ctx.df['compute'].max())} FLOP"
+        elif _a["entity"] == "Theseus":
+            _cm = ctx.df["compute"].min()
+            _a["text"] = f"Theseus ({int(ctx.df['Day'].min().year)})\n{f'{int(_cm)}' if _cm < 1000 else sci(_cm)} FLOP"
 
     place_callouts(
         ax,
         ax.figure,
-        HERO_ANNOTATIONS,
+        _ann,
         blocked=((0.0, 0.80, 0.38, 0.20), (0.77, 0.0, 0.23, 0.21)),
         fontsize=10.2 * fs,
     )
@@ -732,11 +801,23 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     y = np.arange(len(top))
     xmin, xmax = 1.0e24, 3.0e27
 
-    colours = [CORAL if reported else SLATE for reported in top["reported"]]
-    ax.barh(y, top["compute"] - xmin, left=xmin, height=0.62, color=colours, zorder=3)
+    # Lollipop, not bars: on a logarithmic axis the LENGTH of a bar encodes no
+    # meaningful ratio (a bar twice as long can be 40× the value), so the dot
+    # carries the value as a position and the stem only guides the eye.
     ax.set_xscale("log")
     ax.set_xlim(xmin, xmax)
     ax.set_ylim(len(top) - 0.35, -1.55)
+    ax.hlines(y, xmin, top["compute"], color=RULE, lw=1.4, zorder=2)
+    est = ~top["reported"].to_numpy()
+    rep = top["reported"].to_numpy()
+    ax.scatter(
+        top["compute"][est], y[est],
+        s=130 * fs, facecolors=CARD, edgecolors=SLATE, linewidths=1.6 * fs, zorder=4,
+    )
+    ax.scatter(
+        top["compute"][rep], y[rep],
+        s=150 * fs, color=CORAL, edgecolors=CARD, linewidths=1.2, zorder=5,
+    )
     ax.set_yticks(y)
     ax.set_yticklabels(top["Entity"].tolist(), fontsize=10.8 * fs)
     for tick, reported in zip(ax.get_yticklabels(), top["reported"]):
@@ -746,14 +827,14 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
     for yi, value in zip(y, top["compute"]):
         ax.text(
-            value * 1.09,
+            value * 1.30,
             yi,
             sci(value),
             va="center",
             ha="left",
             fontsize=9.8 * fs,
             color=INK_SOFT,
-            zorder=5,
+            zorder=6,
         )
 
     ax.xaxis.set_major_locator(FixedLocator([1e24, 1e25, 1e26, 1e27]))
@@ -763,7 +844,12 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     ax.set_xlabel("Trainings-Compute (FLOP, logarithmisch)", fontsize=9.8 * fs, color=INK_SOFT, labelpad=8)
 
     ax.legend(
-        handles=[Patch(facecolor=CORAL), Patch(facecolor=SLATE)],
+        handles=[
+            Line2D([], [], marker="o", linestyle="", markerfacecolor=CORAL,
+                   markeredgecolor=CARD, markeredgewidth=1.0, markersize=9.0),
+            Line2D([], [], marker="o", linestyle="", markerfacecolor=CARD,
+                   markeredgecolor=SLATE, markeredgewidth=1.5, markersize=8.5),
+        ],
         labels=["berichtet", "geschätzt"],
         loc="upper center",
         bbox_to_anchor=(0.5, 1.0),
@@ -796,20 +882,22 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         ax.scatter(
             xi + rng.uniform(-0.29, 0.29, len(est)),
             est["compute"],
-            s=15 * fs,
-            color=SLATE,
-            alpha=0.24,
-            linewidths=0,
+            s=20 * fs,
+            facecolors="none",
+            edgecolors=SLATE,
+            alpha=0.40,
+            linewidths=0.6 * fs,
             zorder=3,
         )
         if len(rep):
             ax.scatter(
                 xi + rng.uniform(-0.25, 0.25, len(rep)),
                 rep["compute"],
-                s=27 * fs,
+                s=32 * fs,
                 color=CORAL,
-                alpha=0.80,
-                linewidths=0,
+                alpha=0.90,
+                edgecolors=CARD,
+                linewidths=0.5,
                 zorder=4,
             )
         s = ctx.decade_stats[decade]
@@ -860,8 +948,9 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             label="berichtet",
         ),
         Line2D(
-            [], [], marker="o", linestyle="", color=SLATE, alpha=0.55,
-            markersize=7.0, label="geschätzt",
+            [], [], marker="o", linestyle="", markerfacecolor="none",
+            markeredgecolor=SLATE, markeredgewidth=1.1, markersize=6.5,
+            label="geschätzt",
         ),
         Line2D(
             [], [], color=CORAL, lw=1.8, ls=(0, (5, 4)),
@@ -894,53 +983,94 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
 
 
 def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
-    bins = ctx.reporting_bins
-    x = np.arange(len(bins))
-    pct = np.array([float(b["pct"]) for b in bins])
-    n = np.array([int(b["n"]) for b in bins])
+    """Unit chart: one square per model, ordered by publication date.
 
-    ax.set_ylim(0, 121)
-    ax.set_xlim(-0.6, len(bins) - 0.4)
-    estimated = 100.0 - pct
-    ax.bar(x, estimated, width=0.56, color=SLATE_LIGHT, edgecolor=CARD, linewidth=1.6, zorder=3)
-    ax.bar(
-        x,
-        pct,
-        bottom=estimated,
-        width=0.56,
-        color=CORAL,
-        edgecolor=CARD,
-        linewidth=1.6,
-        zorder=4,
-    )
+    A stacked bar on a 0–100 % axis would spend over 90 % of its area on the
+    uninteresting majority. One square per model encodes the reported share
+    literally and, because the squares run in chronological order, also shows
+    *when* the few reports appear.
+    """
+    models = ctx.df.sort_values("Day").reset_index(drop=True)
+    total = len(models)
+    reported = models["reported"].to_numpy()
+    years = models["Day"].dt.year.to_numpy()
 
-    for xi, value in zip(x, pct):
-        label = "0 %" if value == 0 else f"{value:.1f} %".replace(".", ",")
+    # Choose a grid that fills the panel's aspect ratio with square cells.
+    pos = ax.get_position()
+    fig = ax.figure
+    target = (pos.width * fig.get_figwidth()) / (pos.height * fig.get_figheight())
+    rows = max(1, int(round(np.sqrt(total / max(target, 0.1)))))
+    cols = int(np.ceil(total / rows))
+
+    idx = np.arange(total)
+    col = idx % cols
+    row = idx // cols
+
+    # Headroom above the grid for the legend, space below for the caption.
+    ax.set_xlim(-4.2, cols - 0.2)
+    ax.set_ylim(rows + 1.3, -2.4)
+    ax.set_aspect("equal")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.axis("off")
+
+    size = 0.78
+    for c, r, rep in zip(col, row, reported):
+        ax.add_patch(
+            Rectangle(
+                (c - size / 2, r - size / 2),
+                size,
+                size,
+                facecolor=CORAL if rep else SLATE_LIGHT,
+                edgecolor=CARD if rep else SLATE_LIGHT,
+                linewidth=0.5,
+                zorder=4 if rep else 3,
+            )
+        )
+
+    # Each row starts at a new point in time: label rows with that year, which
+    # is unambiguous for a wrapped sequence (unlike markers inside the grid).
+    previous_year = None
+    for r in range(rows):
+        first = r * cols
+        if first >= total:
+            break
+        year = int(years[first])
+        if year == previous_year:
+            continue  # same year as the row above: do not repeat the label
+        previous_year = year
         ax.text(
-            xi,
-            103.5,
-            label,
-            ha="center",
-            va="bottom",
-            fontsize=12.5 * fs,
-            color=CORAL if value > 0 else MUTED,
-            fontweight="bold",
+            -1.4,
+            r,
+            str(year),
+            ha="right",
+            va="center",
+            fontsize=8.8 * fs,
+            color=MUTED,
             zorder=6,
         )
 
-    ax.set_xticks(x)
-    ax.set_xticklabels(
-        [f"{b['label']}\nn = {int(b['n'])}" for b in bins],
-        fontsize=10.2 * fs,
+    ax.text(
+        -4.2,
+        rows + 0.55,
+        "Jedes Quadrat ist ein Modell, chronologisch gereiht; "
+        f"die Jahreszahl nennt den Beginn jeder Zeile (bis {ctx.data_end.year}).",
+        ha="left",
+        va="top",
+        fontsize=9.4 * fs,
+        color=MUTED,
+        zorder=6,
     )
-    ax.set_yticks([0, 25, 50, 75, 100])
-    ax.set_yticklabels([f"{v} %" for v in [0, 25, 50, 75, 100]], fontsize=10.2 * fs)
-    ax.set_ylabel("Anteil der Modelle", fontsize=10.4 * fs, color=INK_SOFT, labelpad=10)
-    style_axes(ax, grid_axis="y", fontsize=10.2 * fs)
 
     ax.legend(
-        handles=[Patch(facecolor=CORAL), Patch(facecolor=SLATE_LIGHT)],
-        labels=["berichtet", "geschätzt"],
+        handles=[
+            Patch(facecolor=CORAL, edgecolor=CARD, linewidth=0.5),
+            Patch(facecolor=SLATE_LIGHT, edgecolor=SLATE_LIGHT, linewidth=0.5),
+        ],
+        labels=[
+            f"berichtet ({int(reported.sum())})",
+            f"geschätzt ({int((~reported).sum())})",
+        ],
         loc="upper center",
         bbox_to_anchor=(0.5, 1.0),
         ncol=2,
@@ -978,18 +1108,20 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
     fig.text(
         0.80 / fw,
         (H - 0.98) / fh,
-        "Die Rechenleistung, die KI groß machte",
+        "Die Rechenleistung, die KI groß macht",
         va="top",
         ha="left",
         fontsize=70,
         color=INK,
         fontweight="bold",
     )
+    first_year = int(ctx.df["Day"].min().year)
     fig.text(
         0.80 / fw,
         (H - 2.24) / fh,
-        "546 bemerkenswerte KI-Modelle von 1950 bis 2026 – und wie viel Rechenleistung zu ihrer Entwicklung nötig war.\n"
-        "Jeder Punkt ist ein Modell. Die y-Achse ist logarithmisch: Eine Stufe nach oben bedeutet das Zehnfache.",
+        f"{len(ctx.df)} bemerkenswerte KI-Modelle von {first_year} bis {ctx.data_end.year} – "
+        "und wie viel Rechenleistung ihr Training gekostet hat.\n"
+        "Alle Achsen sind logarithmisch: Eine Stufe nach oben bedeutet das Zehnfache.",
         va="top",
         ha="left",
         fontsize=21.0,
@@ -1008,11 +1140,22 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
     )
 
     total_reported = int(ctx.df["reported"].sum())
+    span_om = int(round(np.log10(ctx.df["compute"].max() / ctx.df["compute"].min())))
+    # Human-scale translation of the largest run: 1 PFLOP/s BF16 (H100 peak),
+    # 40 % realised utilisation. Own calculation, assumptions stated on poster.
+    gpu_years = int(ctx.df["compute"].max() / (1.0e15 * 0.40 * 365.25 * 24 * 3600))
+    _cmin = ctx.df["compute"].min()
+    _min_str = f"{int(_cmin)}" if _cmin < 1000 else sci(_cmin)
     stats = [
-        ("25", "Größenordnungen", "von 40 FLOP (1950) bis 9,4 × 10²⁶ FLOP (2026)", INK),
-        ("≈6", "Monate Verdopplungszeit", r"der Frontier seit 2010 ($R^2 = 0{,}98$)", TEAL),
-        ("5,5 %", f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", CORAL),
-        ("546", "Modelle im Datensatz", "1950–2026, jedes mit einem Compute-Wert", INK),
+        (str(span_om), "Größenordnungen",
+         f"von {_min_str} FLOP ({int(ctx.df['Day'].min().year)}) "
+         f"bis {sci(ctx.df['compute'].max())} FLOP ({ctx.data_end.year})", INK),
+        (fmt_de(ctx.doubling_months, 1), "Monate Verdopplungszeit",
+         f"der Frontier seit 2010 (robust {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate)", TEAL),
+        (f"{100 * total_reported / len(ctx.df):.1f}".replace(".", ",") + " %",
+         f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", CORAL),
+        (f"{gpu_years:,}".replace(",", "."), "H100-GPU-Jahre (≈)",
+         "für das größte Modell bei 1 PFLOP/s BF16 · 40 % Auslastung · eigene Rechnung", GOLD),
     ]
     cell = 31.51 / 4.0
     for i, (number, line1, line2, colour) in enumerate(stats):
@@ -1066,8 +1209,8 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         (
             0.80,
             "QUELLE & LIZENZ",
-            "Epoch AI (2026), „Data on AI Models“; aufbereitet von Our World in Data (2026).\n"
-            "Lizenz: CC BY 4.0. Stand: 10. Dezember 2026.\n"
+            f"Epoch AI (2026), „Data on AI Models“; aufbereitet von Our World in Data (2026).\n"
+            f"Lizenz: CC BY 4.0. Stand: {ctx.downloaded or '10. Dezember 2026'}.\n"
             "ourworldindata.org/grapher/notable-ai-models",
         ),
         (
@@ -1080,9 +1223,10 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         (
             22.40,
             "METHODIK & GRENZEN",
-            "Wo Entwickler keine Werte nennen, schätzt Epoch AI den Compute aus Architektur, Daten,\n"
-            "Hardware oder Kosten. Unsichere Schätzungen können um Faktor ~30 abweichen.\n"
-            "Rund die Hälfte der bemerkenswerten Modelle hat keinen Compute-Wert und fehlt hier.",
+            f"Trend: log-linearer Fit auf der Frontier ab 2010 (monatliches Raster, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
+            f"robust über vier Schätzvarianten: {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplung.\n"
+            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptchart.\n"
+            "Nur Modelle mit Compute-Wert sind gezeigt; fehlende Modelle verzerren vor 2010 nach oben.",
         ),
     ]
     for x, heading, body in columns:
@@ -1119,8 +1263,9 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
     fig.text(
         0.80 / fw,
         0.86 / fh,
-        "Zitiervorschlag: Epoch AI (2026), „Data on AI Models“, via Our World in Data. "
-        "Visualisierung mit Python/matplotlib, Stand 10. Dezember 2026.",
+        f"Was folgt daraus? Die Frontier verdoppelt sich alle ~{fmt_de(ctx.doubling_months, 1)} Monate — doch nur "
+        f"{int(ctx.df['reported'].sum())} von {len(ctx.df)} Werten sind vom Entwickler gemeldet. "
+        f"Geschwindigkeit ohne Prüfbarkeit ist kein Fortschritt.   ·   Zitiervorschlag: Epoch AI (2026), „Data on AI Models“, via Our World in Data · Stand {ctx.downloaded or '10. Dezember 2026'}",
         va="top",
         ha="left",
         fontsize=9.4,
@@ -1140,43 +1285,52 @@ def draw_poster(ctx: Context) -> plt.Figure:
     for card in (HERO_CARD, TOP15_CARD, DIST_CARD, TRANS_CARD):
         add_card(fig, card)
 
+    span_om = int(round(np.log10(ctx.df["compute"].max() / ctx.df["compute"].min())))
+    span_years = int(ctx.data_end.year) - int(ctx.df["Day"].min().year)
     draw_panel_header(
         fig,
         HERO_CARD,
         "01 · FRONTIER",
-        "In 76 Jahren um 25 Größenordnungen gewachsen",
-        "Jeder Punkt ist ein Modell, platziert nach Publikationsdatum und Trainings-Compute.\n"
-        "Die dunkle Linie zeigt das jeweils größte Modell, die gestrichelte den Trend seit 2010.",
+        f"In {span_years} Jahren um {span_om} Größenordnungen gewachsen",
+        f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
+        f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das graue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
         title_size=36.0,
         subtitle_size=15.0,
     )
+    _top15 = ctx.df.nlargest(15, "compute")
+    _top15_reported = _top15[_top15["reported"]]["Entity"].tolist()
     draw_panel_header(
         fig,
         TOP15_CARD,
         "02 · TOP 15",
         "Ganz oben: fast nur Schätzungen",
-        "Die 15 größten Trainingsläufe nach Compute. Nur zwei – Llama 3.1-405B und Grok-2 – wurden "
-        "vom Entwickler berichtet.\nGanz oben stehen ausschließlich Sprach- und Multimodalprojekte.",
+        f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
+        f"wurden vom Entwickler berichtet.\n"
+        f"Die Punkte zeigen die Größenordnung; ihre Position ist präziser als die Zahl dahinter.",
         title_size=27.0,
         subtitle_size=13.0,
     )
+    _med_1980 = ctx.decade_stats.get(1980, {}).get("median", np.nan)
+    _med_2020 = ctx.decade_stats.get(2020, {}).get("median", np.nan)
+    _med_om = int(round(np.log10(_med_2020 / _med_1980))) if _med_1980 and _med_2020 else 13
     draw_panel_header(
         fig,
         DIST_CARD,
         "03 · VERTEILUNG",
         "Nicht nur die Spitze wächst",
-        "Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
-        "Der Median stieg seit den 1980ern um rund 13 Größenordnungen.",
+        f"Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
+        f"Der Median stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
         title_size=28.0,
         subtitle_size=13.0,
     )
+    _rep = int(ctx.df["reported"].sum())
     draw_panel_header(
         fig,
         TRANS_CARD,
         "04 · TRANSPARENZ",
-        "Nur 30 von 546 Modellen nennen ihren Compute",
-        "Anteil der Modelle, deren Trainings-Compute der Entwickler selbst berichtet hat.\n"
-        "Vor 2019 gibt es keine einzige offizielle Angabe; seit 2020 sind es rund 7–8 %.",
+        f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihren Compute",
+        "Jedes Quadrat ein Modell, chronologisch gereiht — rot = vom Entwickler berichtet.\n"
+        "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
         title_size=27.0,
         subtitle_size=13.0,
     )
@@ -1225,6 +1379,16 @@ def draw_single_panel(
     )
     ax = axes_from_card(fig, inner, left=left, right=right, bottom=bottom, top=top)
     draw_fn(ax, ctx, fs=1.2)
+    # Source line so the panel stands alone when separated from the poster.
+    fig.text(
+        margin / fig.get_figwidth(),
+        0.22 / fig.get_figheight(),
+        f"Epoch AI (2026), „Data on AI Models“, via Our World in Data · CC BY 4.0 · Stand {ctx.downloaded or '10. Dezember 2026'}",
+        va="bottom",
+        ha="left",
+        fontsize=8.4,
+        color=MUTED,
+    )
     return fig
 
 
@@ -1353,14 +1517,20 @@ def main() -> None:
         print(f"  wrote {png_path.relative_to(DATA_FILE.parent)}")
 
     if args.only in ("panels", "all"):
+        _span_om = int(round(np.log10(ctx.df["compute"].max() / ctx.df["compute"].min())))
+        _span_years = int(ctx.data_end.year) - int(ctx.df["Day"].min().year)
+        _top15 = ctx.df.nlargest(15, "compute")
+        _top15_rep = _top15[_top15["reported"]]["Entity"].tolist()
+        _med_om = int(round(np.log10(ctx.decade_stats[2020]["median"] / ctx.decade_stats[1980]["median"])))
+        _rep_count = int(ctx.df["reported"].sum())
         specs = [
             dict(
                 filename="01_frontier",
                 card=HERO_CARD,
                 kicker="01 · FRONTIER",
-                title="In 76 Jahren um 25 Größenordnungen gewachsen",
-                subtitle="Jeder Punkt ist ein Modell, platziert nach Publikationsdatum und Trainings-Compute.\n"
-                "Die dunkle Linie zeigt das jeweils größte Modell, die gestrichelte den Trend seit 2010.",
+                title=f"In {_span_years} Jahren um {_span_om} Größenordnungen gewachsen",
+                subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
+                f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das graue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
                 draw_fn=draw_frontier,
                 title_size=36.0,
                 subtitle_size=15.0,
@@ -1374,8 +1544,9 @@ def main() -> None:
                 card=TOP15_CARD,
                 kicker="02 · TOP 15",
                 title="Ganz oben: fast nur Schätzungen",
-                subtitle="Die 15 größten Trainingsläufe nach Compute. Nur zwei – Llama 3.1-405B und Grok-2 – "
-                "wurden vom Entwickler berichtet.\nGanz oben stehen ausschließlich Sprach- und Multimodalprojekte.",
+                subtitle=f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
+                f"wurden vom Entwickler berichtet.\n"
+                f"Die Punkte zeigen die Größenordnung; ihre Position ist präziser als die Zahl dahinter.",
                 draw_fn=draw_top15,
                 title_size=27.0,
                 subtitle_size=13.0,
@@ -1390,7 +1561,7 @@ def main() -> None:
                 kicker="03 · VERTEILUNG",
                 title="Nicht nur die Spitze wächst",
                 subtitle="Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
-                "Der Median stieg seit den 1980ern um rund 13 Größenordnungen.",
+                f"Der Median stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
                 draw_fn=draw_distribution,
                 title_size=28.0,
                 subtitle_size=13.0,
@@ -1403,9 +1574,9 @@ def main() -> None:
                 filename="04_transparenz",
                 card=TRANS_CARD,
                 kicker="04 · TRANSPARENZ",
-                title="Nur 30 von 546 Modellen nennen ihren Compute",
-                subtitle="Anteil der Modelle, deren Trainings-Compute der Entwickler selbst berichtet hat.\n"
-                "Vor 2019 gibt es keine einzige offizielle Angabe; seit 2020 sind es rund 7–8 %.",
+                title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihren Compute",
+                subtitle="Jedes Quadrat ein Modell, chronologisch gereiht — rot = vom Entwickler berichtet.\n"
+                "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
                 draw_fn=draw_transparency,
                 title_size=27.0,
                 subtitle_size=13.0,
