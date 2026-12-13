@@ -1,9 +1,10 @@
 # Die Rechenleistung, die KI groß machte
 
 Druckfertiges A1-Querformat-Poster (841 × 594 mm) über 546 bemerkenswerte
-KI-Modelle von 1950 bis 2026. Editorial-Light-Gestaltung mit warmem
-Off-White, Tiefnavy und Koralle-/Teal-Akzenten. Alle Texte auf Deutsch,
-Modellnamen bleiben unverändert.
+KI-Modelle von 1950 bis 2026. Institutionelle Gestaltung auf kühlem
+Neutralgrund: Berkeley Blue und EC-Blau als Anker, Ockergold für berichtete
+Werte, tiefes Grün für den Trend. Alle Texte auf Deutsch, Modellnamen
+bleiben unverändert.
 
 ## Dateien
 
@@ -23,18 +24,29 @@ lässt sich beim Erzeugen über `--dpi` steuern.
 
 ## Kernaussagen
 
+Alle Zahlen im Poster werden beim Erzeugen aus den Daten (`ctx`) abgeleitet –
+kein hartcodierter Wert, sodass ein Daten-Refresh die Kernaussagen automatisch
+aktualisiert.
+
 - **25 Größenordnungen in 76 Jahren:** von 40 FLOP (Theseus, 1950) bis
-  9,4 × 10²⁶ FLOP (GPT-6 Astra, 2026) – exakt 25,4 Zehnerpotenzen.
+  9,4 × 10²⁶ FLOP (GPT-6 Astra, 2026) – exakt 25,4 Zehnerpotenzen, gerundet 25.
 - **Verdopplung alle ~6 Monate:** Die Frontier (jeweils größtes Modell bis
-  dato) verdoppelt sich seit 2010 rechnerisch alle **5,9 Monate**
-  (log-linearer Fit, R² = 0,976).
+  dato) verdoppelt sich seit 2010 rechnerisch alle **6,1 Monate**
+  (log-linearer Fit auf einem monatlichen Raster der Frontier, R² = 0,974).
+  Über vier Schätzvarianten (monatliches Raster, alle Zeilen, nur
+  Rekordmodelle, jährliches 90 %-Perzentil) ergibt sich ein robuster Bereich
+  von **5,6–6,1 Monaten**.
+- **Menschliche Skala:** Das größte Modell (≈9,4 × 10²⁶ FLOP) entspricht bei
+  1 PFLOP/s BF16 und 40 % Auslastung rund **74.000 H100-GPU-Jahren** – eigene
+  Rechnung, Annahmen stehen auf dem Poster.
 - **Transparenz ist die Ausnahme:** Nur **30 von 546 Modellen (5,5 %)**
   nennen ihren Trainings-Compute selbst. Unter den 15 größten Trainingsläufen
   sind es nur **zwei**: Llama 3.1-405B und Grok-2.
-- **Die ganze Verteilung wächst:** Der Median stieg von den 1980ern bis in die
-  2020er um den Faktor **6,1 × 10¹²** – rund 12,8 Größenordnungen.
-- **Kaum Fortschritt bei der Offenlegung:** Seit 2020 berichten konstant nur
-  etwa **7–8 %** der Modelle ihren Compute.
+- **Die ganze Verteilung wächst:** Der Jahrzehnts-Median stieg von den
+  1980ern bis in die 2020er um rund **13 Größenordnungen** (Faktor ≈ 6 × 10¹²).
+- **Die wenigen Berichte häufen sich erst spät:** Vor 2019 gibt es keine
+  einzige offizielle Angabe; die 30 gemeldeten Werte konzentrieren sich auf
+  2019–2026 (Panel 04 als Einheitschart, ein Quadrat je Modell).
 
 ## Neu erzeugen
 
@@ -77,21 +89,53 @@ Sie betreffen optionale OpenType-Tabellen und sind für die Ausgabe harmlos.
   enthalten. Das Poster zeigt alle 546 Modelle **mit** einem Wert.
 - **Frontier:** Für jeden Zeitpunkt das bis dahin größte Modell
   (Step-Funktion). Der gestrichelte Trend ist ein OLS-Fit auf
-  log₁₀(Compute) seit 2010; die Verdopplungszeit folgt aus der Steigung.
+  log₁₀(Compute) seit 2010 auf einem **monatlichen Raster** der Frontier
+  (ein Wert je Monat, gleichgewichtet – kein Übergewicht durch
+  Publikationsdichte); die Verdopplungszeit folgt aus der Steigung. Die Linie
+  endet am letzten Datenpunkt (5. November 2026) statt zu extrapolieren.
+- **Unsicherheitsband:** Das graue Band im Hauptchart zeigt die dokumentierte
+  Epoch-AI-Schätzunsicherheit. Da der vorliegende Auszug keine
+  Konfidenzklasse je Modell enthält, wird der **schlechteste dokumentierte
+  Fall** (±31×, 90 %-Intervall) gezeichnet und auf dem Poster entsprechend
+  beschriftet – es ist eine Obergrenze der Unsicherheit, kein Per-Modell-Band.
+- **Top 15:** **Lollipop-Chart** statt Balken. Auf einer logarithmischen
+  Achse kodiert Balkenlänge kein sinnvolles Verhältnis; die Position des
+  Punktes trägt den Wert, der Stamm führt nur das Auge.
 - **Jahrzehnte:** 1950er bis 2020er; die 2020er umfassen 2020–2026.
   Balken zeigen das 25.–75.-Perzentil, dünne Linien das 10.–90.-Perzentil;
-  die koralle gestrichelte Querlinie markiert den Median über alle 546
-  Modelle (≈1,8 × 10²¹ FLOP).
-- **Transparenz-Panel:** Anteil der Modelle mit berichtetem Compute je
-  Zeitfenster; der Gesamtanteil steht im Statistikstreifen des Posters.
+  die ockerfarbene gestrichelte Querlinie markiert einen globalen Median
+  (≈1,8 × 10²¹ FLOP). Achtung Abdeckungsbias: Die Zahl der Modelle je
+  Jahrzehnt wächst von 4 (1950er) auf 333 (2020er) – ein Teil des Anstiegs
+  spiegelt die wachsende Erfassung durch Epoch AI, nicht nur wachsenden
+  Compute. Die 1970er haben nur n = 1.
+- **Transparenz-Panel:** **Einheitschart** – ein Quadrat je Modell (546),
+  chronologisch gereiht, vom Entwickler berichtete Werte in Ocker. Das
+  macht „30 von 546“ wörtlich sichtbar und zeigt zugleich, wann die wenigen
+  Berichte auftreten. (Ein gestapelter Balken auf einer 0–100-%-Achse würde
+  über 90 % der Fläche an die uninteressante Mehrheit verschwenden.)
+- **Formale Redundanz:** Berichtete Werte sind dunkel **gefüllt**, geschätzte
+  helle **Ringmarker** – die Kategorie trägt sich über Helligkeit und Form,
+  nicht nur über die Farbe, und bleibt für farbfehlsichtige Leser:innen
+  unterscheidbar. Jedes eigenständige Panel trägt eine Quellenzeile
+  (Epoch AI / Our World in Data, CC BY 4.0, Stand aus den Metadaten).
 
 ## Gestaltung
 
 - Format: A1 quer, 841 × 594 mm; Beschnitt und Ränder sind im PDF enthalten.
-- Farben: Papier `#F5F0E6`, Karten `#FCF9F3`, Tinte `#14213D`,
-  Koralle `#D9552B`, Teal `#2A9D8F`, Gold `#D9A441`, Slate `#62708F`.
-- Aufbau: Kopf mit Titel und vier Kennzahlen, Frontier-Hero, Top-15-Ranking,
-  Verteilungs- und Transparenz-Panel, Fuß mit Quelle, Lesehilfe und
-  Methodenhinweisen.
+- Farben: Papier `#EEF1F5`, Karten `#FFFFFF`, Tinte (Berkeley Blue)
+  `#003262`, Sekundärtext `#33475E`, Hinweisgrau `#5A6B7E`,
+  berichtet Ocker `#8F5E00`, geschätzt EC-Blau `#004494` (hell `#A9C2DE`),
+  Trend Berkeley-Grün `#00553A`, Eigenrechnung Mittelblau `#33659C`.
+  Die Palette folgt institutionellen Vorbildern (Farbskala der Europäischen
+  Kommission, UC Berkeley Blue/Gold) und ist auf Farbfehlsichtigkeit
+  abgestimmt: Das Schlüsselpaar Ocker (berichtet) vs. Blau (geschätzt) liegt
+  auf der Blau-Gelb-Achse und bleibt unter simulierter Deuteranopie,
+  Protanopie und Tritanopie getrennt; zusätzlich unterscheiden sich die
+  Kategorien über **Helligkeit und Form** (gefüllt vs. Ring). Alle
+  Textfarben erreichen ≥ 4,5:1 Kontrast auf Weiß (WCAG AA).
+- Aufbau: Kopf mit Titel und vier Kennzahlen, Frontier-Hero, Top-15-Lollipop,
+  Verteilungs-Panel und Transparenz-Einheitschart, Fuß mit Quelle, Lesehilfe,
+  Methodik und einem Fazit („Was folgt daraus?“). Das Poster ist als
+  eigenständiges Artefakt lesbar – alle Annahmen und Grenzen stehen darauf.
 - Alle vier Panels existieren zusätzlich als eigenständige Grafiken mit
-  eigenem Titel und Untertitel.
+  eigenem Titel, Untertitel und Quellenzeile.

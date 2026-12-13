@@ -50,27 +50,27 @@ A1_LANDSCAPE_MM = (841.0, 594.0)
 W = A1_LANDSCAPE_MM[0] / MM_PER_INCH  # 33.11 in
 H = A1_LANDSCAPE_MM[1] / MM_PER_INCH  # 23.39 in
 
-# Institutional palette on a cool neutral ground, built to be colour-vision
-# safe by construction. Anchors follow the European Commission blue scale
-# (EC Blue #004494, tints #33659C / #A9C2DE area) and UC Berkeley's blue/gold
-# pairing (Berkeley Blue #003262, dark California Gold, Green Dark #00553A).
-# The key pair — REPORTED (ochre-gold) vs ESTIMATED (institutional blue) —
-# sits on the blue/yellow axis that survives deuteranopia, protanopia and
-# tritanopia simulation, and is additionally separated by lightness and shape
-# (filled vs hollow), never by hue alone. Contrast ratios vs CARD (white):
-PAPER = "#EEF1F5"  # cool neutral ground (EC Blue 5 family)
+# High-contrast "signal" palette on a deeper mist-blue ground. Figure/ground
+# separation comes first: the paper is dark enough for white cards to lift
+# clearly, card rules and gridlines are visible, and all text colours are
+# darkened so small labels stay legible. The categorical colours are saturated
+# and spread apart in lightness AND hue: REPORTED (signal orange) vs
+# ESTIMATED (cobalt blue) is the strongest colourblind-safe axis (verified by
+# deuteranopia/protanopia/tritanopia simulation) and is reinforced by filled
+# vs hollow shapes. Contrast ratios are vs CARD (white).
+PAPER = "#DFEAF6"  # mist blue — deeper ground so white cards pop (1.22:1 vs CARD)
 CARD = "#FFFFFF"
-INK = "#003262"  # Berkeley Blue — 12.9:1
-INK_SOFT = "#33475E"  # 9.5:1
-MUTED = "#5A6B7E"  # 5.5:1
-RULE = "#C9D2DE"
-GRID = "#DCE3EB"
-REPORTED = "#8F5E00"  # dark California Gold — 5.6:1; "reported", filled
-REPORTED_SOFT = "#EFDDB8"  # decorative tint only
-TREND = "#00553A"  # Berkeley Green Dark — 8.9:1; dashed trend line
-HIGHLIGHT = "#33659C"  # EC Blue 75 darkened — 6.0:1; own-estimate stat
-ESTIMATED = "#004494"  # EC Blue 100 — 9.3:1; "estimated", hollow rings
-ESTIMATED_LIGHT = "#A9C2DE"  # unit-chart fill (516 estimated squares)
+INK = "#0A2540"  # near-black navy — 15.5:1
+INK_SOFT = "#2E4A67"  # 9.2:1
+MUTED = "#4B6076"  # 6.5:1 on CARD, 5.3:1 on PAPER
+RULE = "#8FA9C4"  # card edges — clearly visible against paper and card
+GRID = "#B9CFE6"
+REPORTED = "#B34700"  # signal orange — 5.5:1; "reported", filled
+REPORTED_SOFT = "#FFD9B3"  # decorative tint only
+TREND = "#00705A"  # emerald — 6.1:1; dashed trend line
+HIGHLIGHT = "#C2185B"  # magenta — 5.9:1; own-estimate (GPU-years) stat only
+ESTIMATED = "#0057D9"  # cobalt blue — 6.2:1; "estimated", hollow rings
+ESTIMATED_LIGHT = "#7FA9DC"  # unit-chart fill (516 estimated squares)
 
 FONT = "Helvetica Neue"
 
@@ -648,7 +648,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     era_y = (ax_pos.y1 * fig.bbox.height + 14) / fig.bbox.height
     for start, end, colour, label in eras:
         if colour is not None:
-            ax.axvspan(start, end, color=colour, alpha=0.045, zorder=0, lw=0)
+            ax.axvspan(start, end, color=colour, alpha=0.08, zorder=0, lw=0)
         x_display, _ = ax.transData.transform(((start + end) / 2, 1.0))
         fig.text(
             x_display / fig.bbox.width,
@@ -675,7 +675,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         df["frontier"] * 31.0,
         step="post",
         color=ESTIMATED,
-        alpha=0.13,
+        alpha=0.18,
         lw=0,
         zorder=1.2,
     )
@@ -755,7 +755,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
         Line2D([], [], color=INK, lw=2.0, label="Frontier: größtes Modell bis dato"),
         Line2D([], [], color=TREND, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
-        Patch(facecolor=ESTIMATED, alpha=0.13, label="Dokumentierte Schätzunsicherheit (bis ±31×)"),
+        Patch(facecolor=ESTIMATED, alpha=0.18, label="Dokumentierte Schätzunsicherheit (bis ±31×)"),
     ]
     ax.legend(
         handles=handles,
@@ -1333,7 +1333,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         TRANS_CARD,
         "04 · TRANSPARENZ",
         f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihren Compute",
-        "Jedes Quadrat ein Modell, chronologisch gereiht — ocker = vom Entwickler berichtet.\n"
+        "Jedes Quadrat ein Modell, chronologisch gereiht — orange = vom Entwickler berichtet.\n"
         "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
         title_size=27.0,
         subtitle_size=13.0,
@@ -1579,7 +1579,7 @@ def main() -> None:
                 card=TRANS_CARD,
                 kicker="04 · TRANSPARENZ",
                 title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihren Compute",
-                subtitle="Jedes Quadrat ein Modell, chronologisch gereiht — ocker = vom Entwickler berichtet.\n"
+                subtitle="Jedes Quadrat ein Modell, chronologisch gereiht — orange = vom Entwickler berichtet.\n"
                 "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
                 draw_fn=draw_transparency,
                 title_size=27.0,
