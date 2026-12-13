@@ -1151,8 +1151,12 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
     cell = 31.51 / 4.0
     for i, (number, line1, line2, colour) in enumerate(stats):
         x = 0.80 + i * cell
+        # Cells after the first sit on a vertical divider; inset their text
+        # from it (same 0.22in as the panel headers). The first cell is at
+        # the poster margin and has no divider, so it stays put.
+        text_x = x + (0.22 if i else 0.0)
         fig.text(
-            x / fw,
+            text_x / fw,
             (H - 3.20) / fh,
             number,
             va="top",
@@ -1162,7 +1166,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
             fontweight="bold",
         )
         fig.text(
-            x / fw,
+            text_x / fw,
             (H - 3.84) / fh,
             f"{line1}\n{line2}",
             va="top",
