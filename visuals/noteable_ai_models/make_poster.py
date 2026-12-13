@@ -732,7 +732,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     handles = [
         Line2D([], [], marker="o", linestyle="", markerfacecolor=REPORTED,
                markeredgecolor=CARD, markeredgewidth=0.8, markersize=7.5,
-               label=f"Vom Entwickler berichtet ({len(reported)})"),
+               label=f"Vom Entwickler veröffentlicht ({len(reported)})"),
         Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
                markeredgecolor=ESTIMATED, markeredgewidth=0.9, markersize=6.5,
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
@@ -838,7 +838,7 @@ def draw_top15(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             Line2D([], [], marker="o", linestyle="", markerfacecolor=CARD,
                    markeredgecolor=ESTIMATED, markeredgewidth=1.5, markersize=8.5),
         ],
-        labels=["berichtet", "geschätzt"],
+        labels=["veröffentlicht", "geschätzt"],
         loc="upper center",
         bbox_to_anchor=(0.5, 1.0),
         ncol=2,
@@ -937,7 +937,7 @@ def draw_distribution(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         Line2D(
             [], [], marker="o", linestyle="", markerfacecolor=REPORTED,
             markeredgecolor=CARD, markeredgewidth=0.6, markersize=7.0,
-            label="berichtet",
+            label="veröffentlicht",
         ),
         Line2D(
             [], [], marker="o", linestyle="", markerfacecolor="none",
@@ -1059,7 +1059,7 @@ def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
             Patch(facecolor=ESTIMATED_LIGHT, edgecolor=ESTIMATED_LIGHT, linewidth=0.5),
         ],
         labels=[
-            f"berichtet ({int(reported.sum())})",
+            f"veröffentlicht ({int(reported.sum())})",
             f"geschätzt ({int((~reported).sum())})",
         ],
         loc="upper center",
@@ -1110,7 +1110,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
     fig.text(
         0.80 / fw,
         (H - 2.24) / fh,
-        f"{len(ctx.df)} bemerkenswerte KI-Modelle von {first_year} bis {ctx.data_end.year} – "
+        f"{len(ctx.df)} KI-Modelle von {first_year} bis {ctx.data_end.year} "
         "und wie viel Rechenleistung ihr Training gekostet hat.\n"
         "Die Rechenleistung ist logarithmisch skaliert: Eine Stufe nach oben bedeutet das Zehnfache.",
         va="top",
@@ -1208,15 +1208,14 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
             11.60,
             "LESEHILFE",
             "1 FLOP ist eine einzelne Gleitkomma-Rechenoperation, z. B. eine Addition oder Multiplikation.\n"
-            "Die Rechenleistung ist logarithmisch skaliert: eine Stufe = das Zehnfache.\n"
-            "„Bemerkenswert“ folgt den Kriterien von Epoch AI.",
+            "Die Rechenleistung ist logarithmisch skaliert: eine Stufe = das Zehnfache.",
         ),
         (
             22.40,
             "METHODIK & GRENZEN",
             f"Trend ab 2010: log-linearer Trend des Rekordwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
             f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
-            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptdiagramm.\n"
+            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen (Band im Hauptdiagramm).\n"
             "Nur Modelle mit Rechenleistungswert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
         ),
     ]
@@ -1251,17 +1250,17 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
             linewidth=0.7,
         )
     )
-    fig.text(
-        0.80 / fw,
-        0.86 / fh,
-        f"Was folgt daraus? Der Rekordwert verdoppelt sich alle ~{fmt_de(ctx.doubling_months, 1)} Monate — doch nur "
-        f"{int(ctx.df['reported'].sum())} von {len(ctx.df)} Modellen sind vom Entwickler gemeldet. "
-        f"Geschwindigkeit ohne Prüfbarkeit ist kein Fortschritt.   ·   Zitiervorschlag: Epoch AI (2026), „Data on AI Models“, via Our World in Data · Stand {ctx.downloaded or '10. Dezember 2026'}",
-        va="top",
-        ha="left",
-        fontsize=9.4,
-        color=MUTED,
-    )
+    # fig.text(
+    #     0.80 / fw,
+    #     0.86 / fh,
+    #     f"Was folgt daraus? Der Rekordwert verdoppelt sich alle ~{fmt_de(ctx.doubling_months, 1)} Monate — doch nur "
+    #     f"{int(ctx.df['reported'].sum())} von {len(ctx.df)} Modellen sind vom Entwickler gemeldet. "
+    #     f"Geschwindigkeit ohne Prüfbarkeit ist kein Fortschritt.",
+    #     va="top",
+    #     ha="left",
+    #     fontsize=9.4,
+    #     color=MUTED,
+    # )
 
 
 # ---------------------------------------------------------------------------
@@ -1294,7 +1293,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         TOP15_CARD,
         "Fast ausschließlich Schätzungen",
         f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
-        f"hat der Entwickler berichtet.\n"
+        f"hat der Entwickler veröffentlicht.\n"
         f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
         title_size=27.0,
         subtitle_size=13.0,
@@ -1316,7 +1315,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         fig,
         TRANS_CARD,
         f"Nur {_rep} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
-        "Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler berichtet.\n"
+        "Jedes Quadrat ein Modell, chronologisch angeordnet; orange = vom Entwickler veröffentlicht.\n"
         "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
         title_size=27.0,
         subtitle_size=13.0,
@@ -1528,8 +1527,8 @@ def main() -> None:
                 card=TOP15_CARD,
                 title="Fast ausschließlich Schätzungen",
                 subtitle=f"Die 15 größten Läufe nach Rechenleistung. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
-                f"hat der Entwickler berichtet.\n"
-                f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
+                f"hat der Entwickler veröffentlicht.\n"
+                f"Je weiter rechts ein Punkt steht, aufwendiger der Trainingslauf.",
                 draw_fn=draw_top15,
                 title_size=27.0,
                 subtitle_size=13.0,
@@ -1556,7 +1555,7 @@ def main() -> None:
                 filename="04_transparenz",
                 card=TRANS_CARD,
                 title=f"Nur {_rep_count} von {len(ctx.df)} Modellen nennen ihre Rechenleistung",
-                subtitle="Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler berichtet.\n"
+                subtitle="Jedes Quadrat ein Modell, chronologisch angeordnet — orange = vom Entwickler veröffentlicht.\n"
                 "Vor 2019 gibt es keine einzige offizielle Angabe; die wenigen Berichte häufen sich erst danach.",
                 draw_fn=draw_transparency,
                 title_size=27.0,
