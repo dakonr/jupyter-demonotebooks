@@ -731,7 +731,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     r2_math = fmt_de(ctx.r2, 2).replace(",", "{,}")
     callout = (
         f"Seit 2010: ×2 alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
-        f"Robust über vier Schätzvarianten: {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
+        f"Vier Rechenvarianten ergeben {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
         f"(Log-linearer Trend der Frontier, $R^2 = {r2_math}$)"
     )
     ax.text(
@@ -758,7 +758,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
         Line2D([], [], color=INK, lw=2.0, label="Frontier: größtes Modell bis dato"),
         Line2D([], [], color=TREND, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
-        Patch(facecolor=ESTIMATED, alpha=0.18, label="Dokumentierte Schätzunsicherheit (bis ±31×)"),
+        Patch(facecolor=ESTIMATED, alpha=0.18, label="Dokumentierte Schätzunsicherheit (bis Faktor 31)"),
     ]
     ax.legend(
         handles=handles,
@@ -1064,8 +1064,7 @@ def draw_transparency(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     ax.text(
         -4.2,
         rows + 0.55,
-        "Jedes Quadrat ist ein Modell, chronologisch gereiht; "
-        f"die Jahreszahl nennt den Beginn jeder Zeile (bis {ctx.data_end.year}).",
+        f"Die Jahreszahl links nennt den Beginn jeder Zeile (bis {ctx.data_end.year}).",
         ha="left",
         va="top",
         fontsize=9.4 * fs,
@@ -1132,7 +1131,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
         (H - 2.24) / fh,
         f"{len(ctx.df)} bemerkenswerte KI-Modelle von {first_year} bis {ctx.data_end.year} – "
         "und wie viel Rechenleistung ihr Training gekostet hat.\n"
-        "Alle Achsen sind logarithmisch: Eine Stufe nach oben bedeutet das Zehnfache.",
+        "Die Rechenleistung ist logarithmisch skaliert: Eine Stufe nach oben bedeutet das Zehnfache.",
         va="top",
         ha="left",
         fontsize=21.0,
@@ -1166,7 +1165,7 @@ def draw_header(fig: plt.Figure, ctx: Context) -> None:
         (f"{100 * total_reported / len(ctx.df):.1f}".replace(".", ",") + " %",
          f"von {len(ctx.df)} Modellen", "nennen ihren Trainings-Compute selbst", REPORTED),
         (f"{gpu_years:,}".replace(",", "."), "H100-GPU-Jahre (≈)",
-         "für das größte Modell bei 1 PFLOP/s BF16 · 40 % Auslastung · eigene Rechnung", HIGHLIGHT),
+         f"für {ctx.df.loc[ctx.df['compute'].idxmax(), 'Entity']} bei 1 PFLOP/s BF16 · 40 % Auslastung · eigene Rechnung", HIGHLIGHT),
     ]
     cell = 31.51 / 4.0
     for i, (number, line1, line2, colour) in enumerate(stats):
@@ -1228,16 +1227,16 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
             11.60,
             "LESEHILFE",
             "1 FLOP ist eine einzelne Gleitkomma-Rechenoperation, z. B. eine Addition oder Multiplikation.\n"
-            "Die y-Achse ist logarithmisch: Eine Stufe nach oben bedeutet das Zehnfache.\n"
+            "Die Rechenleistung ist logarithmisch skaliert: eine Stufe = das Zehnfache.\n"
             "„Bemerkenswert“ folgt den Kriterien von Epoch AI.",
         ),
         (
             22.40,
             "METHODIK & GRENZEN",
-            f"Trend: log-linearer Fit auf der Frontier ab 2010 (monatliches Raster, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
-            f"robust über vier Schätzvarianten: {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplung.\n"
+            f"Trend ab 2010: exponentieller Fit an die Frontier (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
+            f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
             "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen — Band im Hauptchart.\n"
-            "Nur Modelle mit Compute-Wert sind gezeigt; fehlende Modelle verzerren vor 2010 nach oben.",
+            "Nur Modelle mit Compute-Wert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
         ),
     ]
     for x, heading, body in columns:
@@ -1275,7 +1274,7 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         0.80 / fw,
         0.86 / fh,
         f"Was folgt daraus? Die Frontier verdoppelt sich alle ~{fmt_de(ctx.doubling_months, 1)} Monate — doch nur "
-        f"{int(ctx.df['reported'].sum())} von {len(ctx.df)} Werten sind vom Entwickler gemeldet. "
+        f"{int(ctx.df['reported'].sum())} von {len(ctx.df)} Modellen sind vom Entwickler gemeldet. "
         f"Geschwindigkeit ohne Prüfbarkeit ist kein Fortschritt.   ·   Zitiervorschlag: Epoch AI (2026), „Data on AI Models“, via Our World in Data · Stand {ctx.downloaded or '10. Dezember 2026'}",
         va="top",
         ha="left",
@@ -1304,7 +1303,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         "01 · FRONTIER",
         f"In {span_years} Jahren um {span_om} Größenordnungen gewachsen",
         f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
-        f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
+        f"Die dunkle Linie ist die Frontier – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
         title_size=36.0,
         subtitle_size=15.0,
     )
@@ -1317,7 +1316,7 @@ def draw_poster(ctx: Context) -> plt.Figure:
         "Ganz oben: fast nur Schätzungen",
         f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_reported)} ({', '.join(_top15_reported)}) "
         f"wurden vom Entwickler berichtet.\n"
-        f"Die Punkte zeigen die Größenordnung; ihre Position ist präziser als die Zahl dahinter.",
+        f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
         title_size=27.0,
         subtitle_size=13.0,
     )
@@ -1329,8 +1328,8 @@ def draw_poster(ctx: Context) -> plt.Figure:
         DIST_CARD,
         "03 · VERTEILUNG",
         "Nicht nur die Spitze wächst",
-        f"Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
-        f"Der Median stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
+        f"Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
+        f"Der typische Wert (Median) stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
         title_size=28.0,
         subtitle_size=13.0,
     )
@@ -1541,7 +1540,7 @@ def main() -> None:
                 kicker="01 · FRONTIER",
                 title=f"In {_span_years} Jahren um {_span_om} Größenordnungen gewachsen",
                 subtitle=f"Jeder Punkt ist ein Modell ({int(ctx.df['Day'].min().year)}–{ctx.data_end.year}), platziert nach Datum und Trainings-Compute.\n"
-                f"Die dunkle Linie ist die Frontier (größtes Modell bis dato); das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis ±31×).",
+                f"Die dunkle Linie ist die Frontier – das jeweils größte Modell bis dahin; das blaue Band zeigt die dokumentierte Schätzunsicherheit (bis Faktor 31).",
                 draw_fn=draw_frontier,
                 title_size=36.0,
                 subtitle_size=15.0,
@@ -1557,7 +1556,7 @@ def main() -> None:
                 title="Ganz oben: fast nur Schätzungen",
                 subtitle=f"Die 15 größten Trainingsläufe nach Compute. Nur {len(_top15_rep)} ({', '.join(_top15_rep)}) "
                 f"wurden vom Entwickler berichtet.\n"
-                f"Die Punkte zeigen die Größenordnung; ihre Position ist präziser als die Zahl dahinter.",
+                f"Je weiter rechts ein Punkt steht, desto größer der Trainingslauf.",
                 draw_fn=draw_top15,
                 title_size=27.0,
                 subtitle_size=13.0,
@@ -1571,8 +1570,8 @@ def main() -> None:
                 card=DIST_CARD,
                 kicker="03 · VERTEILUNG",
                 title="Nicht nur die Spitze wächst",
-                subtitle="Verteilung je Jahrzehnt; Punkte sind Modelle, Balken die mittleren 50 bzw. 80 % der Werte.\n"
-                f"Der Median stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
+                subtitle="Verteilung je Jahrzehnt: Punkte = Modelle, dicke Balken = mittlere 50 %, dünne Linien = mittlere 80 %.\n"
+                f"Der typische Wert (Median) stieg seit den 1980ern um rund {_med_om} Größenordnungen.",
                 draw_fn=draw_distribution,
                 title_size=28.0,
                 subtitle_size=13.0,
