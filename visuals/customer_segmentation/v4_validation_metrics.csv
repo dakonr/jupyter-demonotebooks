@@ -1,0 +1,9 @@
+k;silhouette;calinski_harabasz;davies_bouldin;kind;auc_oot_2019;auc_baseline_2019;auc_vs_early_2020;bootstrap_ari_mean;bootstrap_ari_std
+2,0;0,401;29945,4374;1,0253;kmeans;;;;;
+3,0;0,2989;23509,6196;1,2051;kmeans;;;;;
+4,0;0,2881;20875,2449;1,22;kmeans;;;;;
+5,0;0,2872;19051,6182;1,1414;kmeans;;;;;
+6,0;0,2952;18801,1065;1,0777;kmeans;;;;;
+7,0;0,2809;18006,7363;1,1333;kmeans;;;;;
+8,0;0,2802;17363,7153;1,097;kmeans;;;;;
+;;;;model;0,8141;0,797;0,7813;0,9376;0,07

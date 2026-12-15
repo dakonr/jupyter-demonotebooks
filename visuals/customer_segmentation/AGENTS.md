@@ -7,15 +7,25 @@ Read this before changing scripts, thresholds, or outputs.
 
 ## 1. Current deliverable
 
-The **active** analysis is **v3**, built around a decision: **who should we contact next, why, and with what action?** It is an insight/outreach layer on top of the required RFM + K-Means work.
+The **active** analysis is **v4** (`customer_segmentation_analysis_v4.py`, report `README.md`). v3 (`README_v3.md`) is preserved. v4 keeps the required RFM + K-Means pair, adds a data audit, revenue/retention analysis, a Value × Lifecycle matrix, 3D graphics (static PNG **and** interactive HTML), and an out-of-time-validated propensity model.
+
+- **Audience:** study project / presentation by one person using the visuals as slide content
+- **Run:** `python3 customer_segmentation_analysis_v4.py` from this directory (~1–2 min, seed 42). Needs numpy, pandas, scikit-learn, matplotlib, seaborn, scipy, plotly (see README §9).
+- **All v4 outputs are prefixed `v4_`**; every README number comes from `v4_insight_log.txt`. After any change, rerun and re-sync README.
+- **Assumptions in force (v4):** amounts labelled EUR (unconfirmed — amounts look like round asks × 0.75), snapshot `2019-12-31` for yearly data, payments dated Jan–Feb 2020 are real (donors treated as active), **COUNT2015 is halved** (all 2015 counts are even; switch `HALVE_2015_COUNT`), implausible birth dates (<18/>100) = unknown.
+- **Verified v3 corrections:** (1) 2015 counts were doubled in v1–v3; (2) "new donors" are partly returning donors (penultimate date); (3) revenue swings are driven by the €100–1,000 donor band, not only mega gifts; (4) Gender has a third value `family`.
+
+**v1, v2 and v3 are intentionally preserved. Do not delete them.** The v3 section below is kept for reference; its frequency-based numbers (e.g. A1 avg F = 29) are inflated by the 2015 count issue.
+
+---
+
+## 1b. v3 deliverable (legacy, kept for reference)
+
+v3 was built around the decision: **who should we contact next, why, and with what action?**
 
 - **Main script:** `customer_segmentation_analysis_v3.py`
-- **Main report:** `README.md` (currently v3)
-- **Audience:** technical data team, non-profit fundraising context
-- **Visual format:** static PNG only (no interactive HTML)
-- **Assumptions in force:** currency = EUR, snapshot = `2019-12-31`, future-dated payments clipped, value scenarios are historical-value-equivalent (not forecasts)
-
-**v1 and v2 are intentionally preserved for comparison. Do not delete them.**
+- **Main report:** `README_v3.md`
+- **Visual format:** static PNG only (v4 additionally ships interactive HTML for 3D views because the user wants 3D graphics for the presentation)
 
 ---
 
@@ -66,7 +76,9 @@ df = pd.read_csv('Customer Segmentation Test DS4BC FHK_Dataset.csv', sep=';', de
 - `Postcode` missing **9,176 (2.3%)**. Region is first digit (Austrian PLZ).
 - `PenultimatePaymentDate` missing **44,699 (11.0%)**.
 - **27,259** rows have `LastPaymentDate > 2019-12-31`. v3 clips recency to 0; this is an unconfirmed data-quality assumption.
-- `Gender` values include `female` / `male` / blank.
+- `Gender` values are `female` / `male` / `family` (19,363); no blanks.
+- **`COUNT2015` is doubled** (every non-zero value even, min 2); v4 halves it. v1–v3 did not.
+- `LastPaymentDate` runs to **2020-02-13**; the 27,259 post-2019 dates are all Jan–Feb 2020.
 - The `.xlsx` data dictionary has a single sheet: `Segmentation Test DS4BC FHK` (21 fields, 2 columns).
 
 ---
@@ -77,9 +89,17 @@ df = pd.read_csv('Customer Segmentation Test DS4BC FHK_Dataset.csv', sep=';', de
 |---|---|---|---|
 | v1 | `customer_segmentation_analysis.py` | Legacy | First pass. Flawed RFM tie handling (`rank(method='first')`), "Others" catch-all (~28%), micro-clusters from outliers. Kept for comparison. |
 | v2 | `customer_segmentation_analysis_v2.py` | Legacy/reference | Methodological rebuild: tie-aware RFM, 10 segments, winsorized K-Means, GMM, bootstrap, drivers, scenarios. Solid but **descriptive**; user found it uninsightful. |
-| v3 | `customer_segmentation_analysis_v3.py` | **Active** | Decision-oriented: revenue volatility anatomy, donor pipeline, hidden high-potential action segments, outreach priority. RFM + K-Means retained as supporting validation. |
+| v3 | `customer_segmentation_analysis_v3.py` | Legacy (previous active) | Decision-oriented: revenue volatility anatomy, donor pipeline, hidden high-potential action segments, outreach priority. RFM + K-Means retained as supporting validation. Known issues: doubled 2015 counts, A5 empty, "mega-gift-driven" headline only partly true. |
+| v4 | `customer_segmentation_analysis_v4.py` | **Active** | Data audit + fixes, concentration/bridge/migration/cohort/retention analyses, RFM + log-scaled K-Means (k=5, bootstrap ARI 0.94), Value × Lifecycle matrix, 3D (RFM cube, K-Means space, bars; PNG + HTML), propensity model (AUC 0.814 out-of-time, 0.78 on early-2020 payments), priority CSVs. |
 
-Do not "fix" v1/v2 unless explicitly asked. Add new work to v3 (or a clearly named v4).
+Do not "fix" v1/v2/v3 unless explicitly asked. Add new work to v4 (or a clearly named v5).
+
+### v4 gotchas
+- Shell on this machine: macOS BSD `sed` needs `sed -i ''`; default `python3` has no pandas — a venv (e.g. `uv venv /tmp/segenv --python 3.12`) was used.
+- K-Means personas are **named by rule from their measured profile** inside the script; the silhouette is flat for k=3–8 (README says so honestly). Do not claim k=5 is the statistical optimum.
+- The propensity model must never use `LastPaymentDate`/`PenultimatePaymentDate` as features (leakage). Early-2020 payments (`Gave_2020`) are the independent check.
+- Priority lists are heuristic (no cost/uplift data). Do not call them ROI.
+- `v4_segmentation_results.csv.gz` is ~8 MB; the interactive HTML files are ~5–7 MB each.
 
 ---
 
@@ -272,6 +292,7 @@ v1: `customer_segmentation_analysis.py`, `eda_overview.png`, `rfm_segmentation.p
 
 ## 10. Guidance for future agents
 
+- **Start with `README.md` (v4) and `v4_insight_log.txt`.** The sections below §10 intro describe v3 and are legacy context.
 - Start by reading `README.md` (v3) and `insight_log.txt`. Do not re-derive everything from scratch unless asked.
 - If asked for more "insight," prefer **decision-relevant** additions (who/what/when/expected value) over more segment descriptions.
 - If asked to improve methodology, keep the required pair: at least **two segmentation approaches** (RFM + K-Means already satisfy this). Add validation (stability, model comparison) rather than just new clusters.
