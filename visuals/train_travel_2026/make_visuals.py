@@ -38,6 +38,7 @@ TZ = ZoneInfo("Europe/Berlin")
 DPI = 200
 POST, STORY, WIDE = (10.8, 13.5), (10.8, 19.2), (19.2, 10.8)  # Zoll
 
+plt.rcParams["pdf.fonttype"] = 42  # Schrift im PDF einbetten
 for fam in ["Avenir Next", "Helvetica Neue", "Helvetica", "Arial"]:
     if any(f.name == fam for f in font_manager.fontManager.ttflist):
         plt.rcParams["font.family"] = fam
@@ -551,6 +552,146 @@ def country_card(trips, size, folder):
     save(fig, folder, "05_laender.png")
 
 
+A3 = (297 / 25.4, 420 / 25.4)
+
+
+def poster_a3(trips):
+    """A3-Poster (Hochformat) als PDF im aktuellen Farbschema, dazu eine PNG-Vorschau."""
+    global DPI
+    old_dpi, DPI = DPI, 300
+    try:
+        _poster_a3(trips)
+    finally:
+        DPI = old_dpi
+
+
+def _poster_a3(trips):
+    from matplotlib.patches import Rectangle
+
+    W, H = A3
+    m, gap = 0.7, 0.3
+    mt = [t for t in trips if not t["estonia"]]
+    s = stats(trips)
+    fig = new_fig(A3)
+    cv = axes_in(fig, 0, 0, W, H)
+    cv.set_xlim(0, W)
+    cv.set_ylim(H, 0)
+    cv.axis("off")
+
+    # Karte
+    mh = 7.4
+    ext = extent_for((W, mh), (47.3, 54.4), center=9.4)
+    draw_map(fig, mt, ext, (0, 2.3, W, mh), 7, font=13, extra=EXTRA)
+    edge_fade(fig, 0, 2.3, W, mh, fade=1.1)
+    heat_legend(fig, m, 8.85, 3.0, h=0.12)
+
+    # Kopf
+    txt(fig, m, 0.65, "MEIN BAHNJAHR", color=T["accent"], fontsize=26, weight="bold")
+    txt(fig, m - 0.05, 1.0, "2026", fontsize=110, weight="bold")
+    txt(fig, W - m, 0.7, "Heatmap meiner Bahnstrecken", color=T["muted"], fontsize=15, ha="right")
+    txt(fig, W - m, 1.1, f"{s['n']} Fahrten", fontsize=30, weight="bold", ha="right")
+    txt(fig, W - m, 1.65, f"{de(s['km'])} km", fontsize=30, weight="bold", ha="right", color=T["accent"])
+
+    # Kennzahlen
+    kp = [(de(s["km"]), "Kilometer"), (f"{s['hours']:.0f}", "Stunden im Zug"), (str(s["n"]), "Fahrten"),
+          (str(s["stations"]), "Bahnhöfe & Haltestellen")]
+    cw = (W - 2 * m) / 4
+    for i, (big, lab) in enumerate(kp):
+        x = m + i * cw
+        txt(fig, x, 9.95, big, fontsize=40, weight="bold", color=T["accent"] if i == 0 else T["text"])
+        txt(fig, x, 10.65, lab, fontsize=13, color=T["muted"])
+    cv.plot([m, W - m], [11.2, 11.2], color=T["border"], lw=1)
+
+    colw = (W - 2 * m - 2 * gap) / 3
+    xs = [m + i * (colw + gap) for i in range(3)]
+    y0 = 11.5
+
+    def heading(x, y, title):
+        cv.add_patch(Rectangle((x, y), 0.45, 0.06, color=T["accent"], lw=0))
+        txt(fig, x, y + 0.14, title, fontsize=17, weight="bold")
+
+    # Spalte 1: Monate
+    heading(xs[0], y0, "Kilometer pro Monat")
+    km, cnt = np.zeros(12), np.zeros(12, int)
+    for t in trips:
+        km[t["dt"].month - 1] += t["km_route"]
+        cnt[t["dt"].month - 1] += 1
+    pk = int(km.argmax())
+    ax = axes_in(fig, xs[0], y0 + 0.65, colw, 3.0, facecolor=T["bg"])
+    y = np.arange(12)[::-1]
+    ax.barh(y, km, color=[T["bar_hi"] if i == pk else T["bar"] for i in range(12)], height=0.7)
+    for yi, k in zip(y, km):
+        ax.text(k + km.max() * 0.02, yi, de(k), va="center", color=T["text"], fontsize=10, weight="bold")
+    ax.set_yticks(y)
+    ax.set_yticklabels([mo[:3] for mo in MONTHS], color=T["text"], fontsize=11, weight="bold")
+    ax.set_xlim(0, km.max() * 1.25)
+    ax.set_xticks([])
+    ax.tick_params(length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    txt(fig, xs[0], y0 + 3.75, f"Spitzenmonat {MONTHS[pk]}: {de(km[pk])} km in {cnt[pk]} Fahrten",
+        fontsize=10.5, color=T["muted"])
+
+    # Spalte 2: Strecken und Zugarten
+    heading(xs[1], y0, "Lieblingsstrecken")
+    routes = Counter(tuple(sorted([clean(t["from_name"]), clean(t["to_name"])])) for t in trips)
+    top = [(f"{a} – {b}", v) for (a, b), v in routes.most_common(5)]
+    label_bars(axes_in(fig, xs[1], y0 + 0.65, colw, 1.9, facecolor=T["bg"]), top,
+               [T["accent"]] + [T["bar"]] * 4, 0.36, 11, 12, "x")
+    heading(xs[1], y0 + 2.75, "Womit ich unterwegs war")
+    types = Counter(TYPE_LABEL.get(t["type"], "Sonstige") for t in trips).most_common(4)
+    types = [("Regiobahn BY" if n.startswith("Bayerische") else n, v) for n, v in types]
+    ax2 = axes_in(fig, xs[1] + 1.15, y0 + 3.4, colw - 1.15, 0.95, facecolor=T["bg"])
+    y2 = np.arange(len(types))[::-1]
+    ax2.barh(y2, [v for _, v in types], color=T["bar2"], height=0.62)
+    for yi, (nm, v) in zip(y2, types):
+        ax2.text(v + types[0][1] * 0.03, yi, str(v), va="center", color=T["text"], fontsize=11, weight="bold")
+    ax2.set_yticks(y2)
+    ax2.set_yticklabels([n for n, _ in types], color=T["text"], fontsize=10.5, weight="bold")
+    ax2.set_xlim(0, types[0][1] * 1.2)
+    ax2.set_xticks([])
+    ax2.tick_params(length=0)
+    for sp in ax2.spines.values():
+        sp.set_visible(False)
+
+    # Spalte 3: Länder und Pünktlichkeit
+    heading(xs[2], y0, "Länder")
+    rows = country_stats(trips)
+    for i, (a3, en, n, kmc) in enumerate(rows):
+        de_name, code = COUNTRY.get(a3, (en, a3[:2]))
+        yy = y0 + 0.7 + i * 0.47
+        flag = flag_image(code)
+        if flag is not None:
+            fw = 0.5
+            fh = fw * flag.height / flag.width
+            fa = axes_in(fig, xs[2], yy + (0.42 - fh) / 2, fw, fh)
+            fa.imshow(np.asarray(flag), interpolation="lanczos")
+            fa.axis("off")
+        txt(fig, xs[2] + 0.75, yy - 0.04, de_name, fontsize=14, weight="bold")
+        txt(fig, xs[2] + 0.75, yy + 0.24, f"{n} {'Fahrt' if n == 1 else 'Fahrten'} · ca. {de(kmc)} km",
+            fontsize=10, color=T["muted"])
+    heading(xs[2], y0 + 3.2, "Pünktlichkeit")
+    txt(fig, xs[2], y0 + 3.7, f"{s['punct'] * 100:.0f} %", fontsize=36, weight="bold", color=T["accent"])
+    txt(fig, xs[2] + 1.45, y0 + 3.82, "pünktlich angekommen\n(unter 6 min Verspätung)",
+        fontsize=10, color=T["muted"], linespacing=1.4)
+
+    # Fußzeile
+    longest = max(trips, key=lambda t: t["km_route"])
+    st, _ = top_stations(trips, 1)
+    cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
+    foot = (f"Längste Fahrt {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
+            f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof {st[0][0]} ({st[0][1]} Ein-/Ausstiege)"
+            f"  ·  {de(s['delay_h'])} h Verspätung")
+    txt(fig, W / 2, 16.07, foot, fontsize=10.5, color=T["muted"], ha="center")
+
+    d = OUT / T["name"] / "poster"
+    d.mkdir(parents=True, exist_ok=True)
+    fig.savefig(d / "poster_A3.pdf", facecolor=T["bg"])
+    fig.savefig(d / "poster_A3_vorschau.png", dpi=150, facecolor=T["bg"])
+    plt.close(fig)
+    print("geschrieben:", (d / "poster_A3.pdf").relative_to(HERE))
+
+
 def main(themes):
     trips = load()
     assert all(t["dt"].year == 2026 for t in trips), "fahrten.json enthält Fahrten außerhalb 2026"
@@ -568,6 +709,8 @@ def main(themes):
             month_card(trips, size, folder)
             top_card(trips, size, folder)
             country_card(trips, size, folder)
+        if name == "glut":
+            poster_a3(trips)
 
 
 if __name__ == "__main__":
