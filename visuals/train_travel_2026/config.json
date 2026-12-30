@@ -1,0 +1,116 @@
+{
+ "_hinweis": "Feintuning nur für genau diesen Datensatz (gilt über 'fingerprint'). Ohne diese Datei bzw. bei anderem Datensatz gelten die automatischen Regeln aus README.md. Kartenausschnitte: lat = [Süd, Nord], center/left = Länge in Grad; offsets = [dx, dy, Ausrichtung] in Grad.",
+ "fingerprint": "82d948c4e5ca2717",
+ "layouts": {
+  "post": {
+   "lat": [
+    47.2,
+    54.5
+   ],
+   "center": 9.6
+  },
+  "wide": {
+   "lat": [
+    47.0,
+    54.5
+   ],
+   "left": 1.7
+  },
+  "story": {
+   "lat": [
+    46.4,
+    55.0
+   ],
+   "center": 9.4
+  },
+  "poster": {
+   "lat": [
+    46.7,
+    54.4
+   ],
+   "center": 9.4
+  }
+ },
+ "labels": {
+  "post": [
+   "Kufstein"
+  ],
+  "wide": [
+   "Paris Est",
+   "Wien Hbf",
+   "Berlin Hbf",
+   "Hannover Hbf",
+   "Köln Hbf",
+   "Kufstein"
+  ],
+  "story": [
+   "Paris Est",
+   "Wien Hbf",
+   "Berlin Hbf",
+   "Hannover Hbf",
+   "Köln Hbf",
+   "Kufstein"
+  ],
+  "poster": [
+   "Paris Est",
+   "Wien Hbf",
+   "Berlin Hbf",
+   "Hannover Hbf",
+   "Köln Hbf",
+   "Kufstein"
+  ]
+ },
+ "label_offset_scale": 1.0,
+ "label_offsets": {
+  "Würzburg": [
+   -0.12,
+   -0.12,
+   "right"
+  ],
+  "Bamberg": [
+   0.14,
+   0.14,
+   "left"
+  ],
+  "Forchheim": [
+   0.14,
+   -0.06,
+   "left"
+  ],
+  "Nürnberg": [
+   0.14,
+   -0.22,
+   "left"
+  ],
+  "Wien": [
+   -0.15,
+   0.12,
+   "right"
+  ],
+  "Köln": [
+   -0.15,
+   0.1,
+   "right"
+  ],
+  "Berlin": [
+   0.15,
+   0.1,
+   "left"
+  ],
+  "Kufstein": [
+   0.14,
+   -0.12,
+   "left"
+  ],
+  "Paris": [
+   0.15,
+   0.1,
+   "left"
+  ],
+  "Hannover": [
+   0.15,
+   0.1,
+   "left"
+  ]
+ }
+}

@@ -1,20 +1,25 @@
-"""Bahnjahr 2026: Social-Media-Grafiken aus fahrten.json.
+"""Bahnjahr: Social-Media-Grafiken und A3-Poster aus einem Fahrten-Export (JSON).
 
 Aufruf (aus diesem Ordner):
-    .venv/bin/python make_visuals.py              # alle Farbvarianten
-    .venv/bin/python make_visuals.py glut         # nur eine Variante (glut | papier)
+    .venv/bin/python make_visuals.py                         # fahrten.json, jüngstes Jahr, alle Farbvarianten
+    .venv/bin/python make_visuals.py glut                    # nur eine Farbvariante (glut | papier)
+    .venv/bin/python make_visuals.py --input meine.json --year 2025 --out out_2025
 
-Ausgabe: out/<variante>/{post,story,wide}/*.png
-    post  = 4:5   (2160x2700)  Instagram/LinkedIn Feed
-    story = 9:16  (2160x3840)  Instagram/TikTok Story
-    wide  = 16:9  (3840x2160)  Querformat, Heatmap mit Paris und Wien
+Ausgabe: <out>/<variante>/{post,story,wide,poster}/
+    post   = 4:5   (2160x2700)  Instagram/LinkedIn Feed
+    story  = 9:16  (2160x3840)  Instagram/TikTok Story
+    wide   = 16:9  (3840x2160)  Querformat, Heatmap inkl. Auslandsstrecken
+    poster = A3 PDF (+ PNG-Vorschau)
 
-Fahrten in Estland werden nur in Karten weggelassen, die Statistiken zählen alle Fahrten.
+Alle Layout-Entscheidungen folgen allgemeinen Regeln (siehe README.md). Eine optionale
+config.json fixiert Feintuning (Kartenausschnitte, Beschriftungen) für genau einen Datensatz.
 """
+import argparse
+import calendar
+import hashlib
 import json
 import math
 import re
-import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -29,14 +34,23 @@ import numpy as np
 import shapefile
 from matplotlib import font_manager
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.transforms import Bbox
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter
 
 HERE = Path(__file__).parent
-OUT = HERE / "out"
-TZ = ZoneInfo("Europe/Berlin")
 DPI = 200
 POST, STORY, WIDE = (10.8, 13.5), (10.8, 19.2), (19.2, 10.8)  # Zoll
+A3 = (297 / 25.4, 420 / 25.4)
+KICKER = "MEIN BAHNJAHR"
+
+# ---- Regeln (siehe README.md) ----
+MAP_RADIUS_MIN_KM = 900.0   # Karten blenden Fahrten aus, die weiter als max(900 km, 2,5 x P95) vom Schwerpunkt liegen
+MAP_RADIUS_P95_FACTOR = 2.5
+TOP_LABELS = 7              # so viele meistbesuchte Bahnhöfe werden in Karten beschriftet
+EXTENT_PADDING = 0.07       # Rand um die Strecken bei automatischem Kartenausschnitt
+MIN_SPAN_DEG = 1.5          # kleinster Kartenausschnitt (Grad)
+LABEL_REF_IN_PER_DEG = 1.4  # Referenzmaßstab für Beschriftungsabstände (Zoll pro Grad)
 
 plt.rcParams["pdf.fonttype"] = 42  # Schrift im PDF einbetten
 for fam in ["Avenir Next", "Helvetica Neue", "Helvetica", "Arial"]:
@@ -55,7 +69,8 @@ THEMES = {
                    accent="#d9381e", bar="#e0572f", bar_hi="#8a1538", bar2="#5a2a7a",
                    heat=["#f9d27a", "#f2993f", "#dc4a26", "#a31d3d", "#4a0f4f"]),
 }
-T = {}  # aktive Farbvariante, siehe set_theme()
+T = {}    # aktive Farbvariante, siehe set_theme()
+RUN = {}  # Laufzeit-Einstellungen: year, tz, out, cfg, ...
 
 
 def set_theme(name):
@@ -66,16 +81,82 @@ def set_theme(name):
 
 
 # ---------- Daten ----------
-def in_estonia(lat, lon):
-    return 57.4 < lat < 59.8 and 21.5 < lon < 28.3
-
-
-def load():
-    trips = json.loads((HERE / "fahrten.json").read_text())
-    for t in trips:
-        t["dt"] = datetime.fromtimestamp(t["checkin_ts"], TZ)
-        t["estonia"] = in_estonia(*t["from_latlon"]) or in_estonia(*t["to_latlon"])
+def load_trips(path):
+    """Liest den Export und ergänzt fehlende optionale Felder, damit der Rest des Codes einheitlich arbeiten kann."""
+    trips = json.loads(Path(path).read_text())
+    if not isinstance(trips, list) or not trips:
+        raise SystemExit(f"{path}: erwartet wird eine nicht leere JSON-Liste von Fahrten.")
+    required = ("checkin_ts", "from_latlon", "to_latlon", "from_name", "to_name")
+    for i, t in enumerate(trips):
+        missing = [k for k in required if k not in t]
+        if missing:
+            raise SystemExit(f"{path}: Fahrt {i} hat nicht die Felder {', '.join(missing)}.")
+        t["dt"] = datetime.fromtimestamp(t["checkin_ts"], RUN["tz"])
+        t.setdefault("polyline", None)
+        t["route"] = t.get("route") or []
+        t.setdefault("route_dep_index", 0)
+        t.setdefault("route_arr_index", max(len(t["route"]) - 1, 0))
+        t.setdefault("from_eva", t["from_name"])
+        t.setdefault("to_eva", t["to_name"])
+        if "km_route" not in t:
+            t["km_route"] = (t.get("distance") or 0) / 1000
+        t["type"] = t.get("type") or ""
     return trips
+
+
+def select_year(trips, year=None):
+    """Filtert auf ein Jahr (Standard: jüngstes Jahr im Datensatz, nach Check-in in lokaler Zeit)."""
+    years = Counter(t["dt"].year for t in trips)
+    year = year or max(years)
+    if year not in years:
+        raise SystemExit(f"Keine Fahrten für {year}. Vorhanden: " + ", ".join(f"{y} ({n})" for y, n in sorted(years.items())))
+    return year, [t for t in trips if t["dt"].year == year]
+
+
+def fingerprint(trips):
+    ids = sorted(str(t.get("id", t["checkin_ts"])) for t in trips)
+    return hashlib.sha1(",".join(ids).encode()).hexdigest()[:16]
+
+
+def load_config(arg, trips):
+    """config.json gilt nur für den Datensatz, dessen Fingerabdruck darin steht (oder wenn explizit angegeben)."""
+    if arg == "none":
+        return {}
+    explicit = arg is not None
+    path = Path(arg) if explicit else HERE / "config.json"
+    if not path.exists():
+        if explicit:
+            raise SystemExit(f"Konfiguration {path} nicht gefunden.")
+        return {}
+    cfg = json.loads(path.read_text())
+    if not explicit and cfg.get("fingerprint") != fingerprint(trips):
+        print(f"{path.name} gehört zu einem anderen Datensatz und wird ignoriert: Layout folgt den automatischen Regeln.")
+        return {}
+    print(f"Feintuning aus {path.name} aktiv.")
+    return cfg
+
+
+def haversine_km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 12742 * math.asin(math.sqrt(h))
+
+
+def mark_off_map(trips, radius_km=None):
+    """Regel: Fahrten, deren Start oder Ziel sehr weit vom Schwerpunkt aller Fahrten liegt, bleiben in Karten
+    unberücksichtigt (sonst zoomt die Karte zu weit heraus). Statistiken zählen sie weiter mit."""
+    pts = [t[k] for t in trips for k in ("from_latlon", "to_latlon")]
+    center = (float(np.median([p[0] for p in pts])), float(np.median([p[1] for p in pts])))
+    dist = [haversine_km(center, p) for p in pts]
+    if radius_km is None:
+        radius_km = max(MAP_RADIUS_MIN_KM, MAP_RADIUS_P95_FACTOR * float(np.percentile(dist, 95)))
+    for t in trips:
+        t["off_map"] = max(haversine_km(center, t["from_latlon"]), haversine_km(center, t["to_latlon"])) > radius_km
+    far = [t for t in trips if t["off_map"]]
+    if far:
+        names = ", ".join(sorted({f"{t['from_name']} – {t['to_name']}" for t in far}))
+        print(f"Karten lassen {len(far)} Fahrt(en) weiter als {radius_km:.0f} km vom Schwerpunkt aus: {names}")
+    return radius_km
 
 
 def _near(pts, ll, lo=0, hi=None):
@@ -90,6 +171,8 @@ def trip_lines(t):
     Die Polyline in der Datei umfasst oft den ganzen Zuglauf (z.B. bis Brüssel oder Budapest),
     deshalb wird sie auf den Abschnitt zwischen Einstieg und Ausstieg gekürzt.
     """
+    if "_lines" in t:
+        return t["_lines"]
     pl = t["polyline"]
     if pl:
         i = next((k for k, p in enumerate(pl) if len(p) > 2 and p[2] == t["from_eva"]), None)
@@ -98,10 +181,13 @@ def trip_lines(t):
         j = next((k for k in range(i, len(pl)) if len(pl[k]) > 2 and pl[k][2] == t["to_eva"]), None)
         if j is None:
             j = _near(pl, t["to_latlon"], lo=i)
-        return [(p[0], p[1]) for p in pl[i : j + 1]]
-    stops = t["route"][t["route_dep_index"] : t["route_arr_index"] + 1]
-    pts = [(s[2]["lon"], s[2]["lat"]) for s in stops if "lat" in s[2]]
-    return pts or [t["from_latlon"][::-1], t["to_latlon"][::-1]]
+        lines = [(p[0], p[1]) for p in pl[i : j + 1]]
+    else:
+        stops = t["route"][t["route_dep_index"] : t["route_arr_index"] + 1]
+        pts = [(s[2]["lon"], s[2]["lat"]) for s in stops if len(s) > 2 and "lat" in s[2]]
+        lines = pts or [t["from_latlon"][::-1], t["to_latlon"][::-1]]
+    t["_lines"] = lines
+    return lines
 
 
 def line_km(pts):
@@ -110,10 +196,26 @@ def line_km(pts):
 
 
 def clean(name):
-    name = re.sub(r"\s+Gl\.[\d\-]+.*$", "", name)
-    name = name.replace("Frankfurt(Main)Hbf", "Frankfurt Hbf")
-    name = re.sub(r"\((Oberfr|Main|Westf)\)", "", name)
-    return name.strip()
+    """Vereinheitlicht Bahnhofsnamen: ohne Gleisangabe und ohne Klammerzusatz, 'XHbf' -> 'X Hbf'."""
+    name = re.sub(r"\s+Gl(?:\.|eis)\s*[\d\-]+.*$", "", name)
+    name = re.sub(r"\((?:[^)]{1,8})\)(?=\s*Hbf|$)", "", name)
+    name = re.sub(r"(\S)Hbf", r"\1 Hbf", name)
+    return re.sub(r"\s+", " ", name).strip()
+
+
+SUFFIX_WORDS = {"Hbf", "Hauptbahnhof", "Est", "Central", "Centraal", "Centrale", "Station"}
+
+
+def short_label(name):
+    """Kurzname für Kartenbeschriftungen: ohne Bahnhofs-Zusatzwort am Ende (Hbf, Est, ...)."""
+    words = name.split()
+    if len(words) > 1 and words[-1] in SUFFIX_WORDS:
+        return " ".join(words[:-1])
+    return name
+
+
+def shorten(text, n):
+    return text if len(text) <= n else text[: n - 1] + "…"
 
 
 def de(x, dec=0):
@@ -123,12 +225,16 @@ def de(x, dec=0):
 
 def stats(trips):
     km = sum(t["km_route"] for t in trips)
-    secs = sum((t["rt_duration"] or t["sched_duration"] or 0) for t in trips)
+    secs = sum((t.get("rt_duration") or t.get("sched_duration") or 0) for t in trips)
     stations = {t["from_eva"] for t in trips} | {t["to_eva"] for t in trips}
-    delay = [(t["delay_arr"] or 0) for t in trips]  # Sekunden
+    delay = [(t.get("delay_arr") or 0) for t in trips]  # Sekunden
     return dict(km=km, hours=secs / 3600, n=len(trips), stations=len(stations),
                 punct=sum(d < 360 for d in delay) / len(delay),
                 delay_h=sum(d for d in delay if d > 0) / 3600)
+
+
+def days_in_year():
+    return 366 if calendar.isleap(RUN["year"]) else 365
 
 
 def top_stations(trips, n=8):
@@ -139,6 +245,13 @@ def top_stations(trips, n=8):
             c[nm] += 1
             pos[nm] = t[ll]
     return [(nm, k, pos[nm]) for nm, k in c.most_common(n)], pos
+
+
+def extreme_stations(trips):
+    """Regel: die Endhaltestellen ganz im Norden, Süden, Osten und Westen werden beschriftet."""
+    ends = [(clean(t[n]), t[ll]) for t in trips for n, ll in (("from_name", "from_latlon"), ("to_name", "to_latlon"))]
+    keys = (lambda e: -e[1][0], lambda e: e[1][0], lambda e: -e[1][1], lambda e: e[1][1])
+    return list(dict.fromkeys(min(ends, key=k)[0] for k in keys))
 
 
 # ---------- Layout-Helfer (Maße in Zoll, y von oben) ----------
@@ -159,18 +272,25 @@ def axes_in(fig, l, t, w, h, **kw):
 
 
 def header(fig, title, size=50, sub=None):
-    txt(fig, 0.6, 0.55, "MEIN BAHNJAHR", color=T["accent"], fontsize=22, weight="bold")
+    txt(fig, 0.6, 0.55, KICKER, color=T["accent"], fontsize=22, weight="bold")
     txt(fig, 0.6, 1.0, title, fontsize=size, weight="bold")
     if sub:
         txt(fig, 0.6, 1.0 + size / 72 * 1.15 + 0.15, sub, color=T["muted"], fontsize=16)
 
 
+def _shown(path):
+    try:
+        return path.relative_to(HERE)
+    except ValueError:
+        return path
+
+
 def save(fig, folder, name):
-    d = OUT / T["name"] / folder
+    d = RUN["out"] / T["name"] / folder
     d.mkdir(parents=True, exist_ok=True)
     fig.savefig(d / name, dpi=DPI, facecolor=T["bg"])
     plt.close(fig)
-    print("geschrieben:", (d / name).relative_to(HERE))
+    print("geschrieben:", _shown(d / name))
 
 
 # ---------- Karte ----------
@@ -180,6 +300,46 @@ def extent_for(size, lat_range, left=None, center=None):
     span = (lat1 - lat0) * (w / h) / math.cos(math.radians((lat0 + lat1) / 2))
     lon0 = left if left is not None else center - span / 2
     return (lon0, lon0 + span, lat0, lat1)
+
+
+def data_bbox(mt, core=False):
+    """Umriss aller gefahrenen Streckenpunkte (core=True: ohne die äußersten 1 %, also ohne dünne Fernstrecken)."""
+    pts = np.array([p for t in mt for p in trip_lines(t)])
+    if core:
+        lo, hi = np.percentile(pts, [1, 99], axis=0)
+    else:
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+    return lo[0], hi[0], lo[1], hi[1]
+
+
+def auto_extent(bbox, size, usable=1.0):
+    """Regel: Kartenausschnitt = Streckenumriss + Rand, an das Seitenverhältnis des Bildes angepasst.
+    usable < 1: Die Strecken liegen nur im linken Bildanteil (rechts steht eine Textspalte)."""
+    lon0, lon1, lat0, lat1 = bbox
+    lat_c, lon_c = (lat0 + lat1) / 2, (lon0 + lon1) / 2
+    cx = math.cos(math.radians(lat_c))
+    h = max(lat1 - lat0, MIN_SPAN_DEG) * (1 + 2 * EXTENT_PADDING)
+    w = max((lon1 - lon0) * cx, MIN_SPAN_DEG * cx) * (1 + 2 * EXTENT_PADDING)
+    aspect = usable * size[0] / size[1]
+    if w / h < aspect:
+        w = h * aspect
+    else:
+        h = w / aspect
+    h = min(h, 170.0)
+    lat_range = (max(lat_c - h / 2, -85.0), min(lat_c + h / 2, 85.0))
+    span = (lat_range[1] - lat_range[0]) * (size[0] / size[1]) / math.cos(math.radians(sum(lat_range) / 2))
+    return extent_for(size, lat_range, left=lon_c - span * usable / 2)
+
+
+LAYOUT_RULES = {"post": dict(core=True), "wide": dict(usable=0.66), "story": {}, "poster": {}}
+
+
+def layout_extent(key, size, mt):
+    tuned = RUN["cfg"].get("layouts", {}).get(key)
+    if tuned:
+        return extent_for(size, tuned["lat"], left=tuned.get("left"), center=tuned.get("center"))
+    rule = LAYOUT_RULES[key]
+    return auto_extent(data_bbox(mt, core=rule.get("core", False)), size, rule.get("usable", 1.0))
 
 
 def proj_x(lon, extent):
@@ -240,12 +400,28 @@ def heat_rgba(acc):
     return rgba
 
 
-OFFS = {"Würzburg": (-0.12, -0.12, "right"), "Bamberg": (0.14, 0.14, "left"), "Forchheim": (0.14, -0.06, "left"),
-        "Nürnberg": (0.14, -0.22, "left"), "Wien": (-0.15, 0.12, "right"), "Köln": (-0.15, 0.1, "right"),
-        "Berlin": (0.15, 0.1, "left"), "Kufstein": (0.14, -0.12, "left"), "Paris": (0.15, 0.1, "left"), "Hannover": (0.15, 0.1, "left")}
+def label_candidates():
+    """Lagen einer Beschriftung relativ zum Punkt (dx, dy in Grad bei Referenzmaßstab, Ausrichtung).
+    Erst nah am Punkt (rechts oben zuerst), dann in größeren Ringen."""
+    for r in (1.0, 1.9, 3.0):
+        yield (0.12 * r, 0.07 * r, "left")
+        yield (0.12 * r, -0.2 * r, "left")
+        yield (-0.12 * r, 0.07 * r, "right")
+        yield (-0.12 * r, -0.2 * r, "right")
+        yield (0.0, 0.14 * r + 0.05, "center")
+        yield (0.0, -0.3 * r, "center")
 
 
-def draw_map(fig, trips, extent, rect, labels, font=15, extra=()):
+def label_names(mt, layout):
+    """Meistbesuchte Bahnhöfe plus Extrempunkte (oder die in config.json festgelegten Zusatz-Bahnhöfe)."""
+    top, pos = top_stations(mt, TOP_LABELS)
+    extra = RUN["cfg"].get("labels", {}).get(layout)
+    if extra is None:
+        extra = extreme_stations(mt)
+    return [nm for nm, _, _ in top] + [n for n in extra if n in pos], pos
+
+
+def draw_map(fig, trips, extent, rect, layout, font=15, keepouts=()):
     """rect = (links, oben, breite, höhe) in Zoll; extent muss zum Seitenverhältnis von rect passen."""
     ax = axes_in(fig, *rect)
     ax.set_facecolor(T["bg"])
@@ -258,19 +434,74 @@ def draw_map(fig, trips, extent, rect, labels, font=15, extra=()):
     ax.set_ylim(lat0, lat1)
     ax.set_aspect("equal", adjustable="box")
     ax.axis("off")
-    top, pos = top_stations(trips, labels)
-    names = [nm for nm, _, _ in top] + [n for n in extra if n in pos]
-    for nm in dict.fromkeys(names):
+
+    names, pos = label_names(trips, layout)
+    stations, seen = [], set()
+    for nm in names:
         la, lo = pos[nm]
-        if not (lon0 < lo < lon1 and lat0 < la < lat1):
+        short = short_label(nm)
+        if not (lon0 < lo < lon1 and lat0 < la < lat1) or short in seen:
             continue
-        px = proj_x(lo, extent)
+        seen.add(short)
+        stations.append((short, proj_x(lo, extent), la))
+    for _, px, la in stations:
         ax.plot(px, la, "o", ms=6, mfc="white", mec=T["bg"], mew=1.5, zorder=5)
-        short = nm.replace(" Hbf", "").replace(" Est", "")
-        dx, dy, ha = OFFS.get(short, (0.12, 0.07, "left"))
-        ax.text(px + dx, la + dy, short, color=T["text"], fontsize=font, weight="bold", ha=ha, zorder=6,
-                path_effects=[pe.withStroke(linewidth=4, foreground=T["bg"])])
+    scale = RUN["cfg"].get("label_offset_scale")
+    if scale is None:
+        scale = LABEL_REF_IN_PER_DEG / (rect[2] / (x1 - x0))  # gleicher Abstand in Zoll, egal wie groß der Ausschnitt
+    place_labels(fig, ax, stations, font, scale, keepouts)
     return ax
+
+
+def _overlap_area(a, b):
+    w = min(a.x1, b.x1) - max(a.x0, b.x0)
+    h = min(a.y1, b.y1) - max(a.y0, b.y0)
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def place_labels(fig, ax, stations, font, scale, keepouts=()):
+    """Regel: Beschriftung rechts oberhalb des Punktes; überlappt sie eine andere Beschriftung, einen anderen
+    Punkt, einen Textbereich (keepouts, Zoll von links oben) oder den Bildrand, wird die nächste Lage aus
+    label_candidates() genommen, bei Dauerkonflikt die mit der kleinsten Überlappung. Feste Positionen aus
+    config.json haben Vorrang."""
+    ax.apply_aspect()
+    renderer = fig.canvas.get_renderer()
+    axbb = ax.get_window_extent(renderer)
+    W, H = fig.get_size_inches()
+    pad = 0.015 * fig.dpi
+    blocked = [Bbox.from_extents(l * fig.dpi, (H - t - h) * fig.dpi, (l + w) * fig.dpi, (H - t) * fig.dpi)
+               for l, t, w, h in keepouts]
+    dots = []
+    for _, px, la in stations:
+        x, y = ax.transData.transform((px, la))
+        dots.append(Bbox.from_extents(x - 7, y - 7, x + 7, y + 7))
+    tuned = RUN["cfg"].get("label_offsets", {})
+    placed = []
+
+    def put(short, px, la, dx, dy, ha):
+        return ax.text(px + dx * scale, la + dy * scale, short, color=T["text"], fontsize=font, weight="bold",
+                       ha=ha, zorder=6, path_effects=[pe.withStroke(linewidth=4, foreground=T["bg"])])
+
+    for i, (short, px, la) in enumerate(stations):
+        if short in tuned:
+            t = put(short, px, la, *tuned[short])
+            placed.append(t.get_window_extent(renderer))
+            continue
+        obstacles = placed + blocked + [d for j, d in enumerate(dots) if j != i]
+        best = None
+        for cand in label_candidates():
+            t = put(short, px, la, *cand)
+            bb = t.get_window_extent(renderer)
+            bb = Bbox.from_extents(bb.x0 - pad, bb.y0 - pad, bb.x1 + pad, bb.y1 + pad)
+            t.remove()
+            out = max(axbb.x0 - bb.x0, 0) + max(bb.x1 - axbb.x1, 0) + max(axbb.y0 - bb.y0, 0) + max(bb.y1 - axbb.y1, 0)
+            score = sum(_overlap_area(bb, o) for o in obstacles) + out * 50
+            if best is None or score < best[0]:
+                best = (score, cand, bb)
+            if score == 0:
+                break
+        t = put(short, px, la, *best[1])
+        placed.append(best[2])
 
 
 def edge_fade(fig, l, t, w, h, fade=1.0):
@@ -297,33 +528,34 @@ def heat_legend(fig, l, t, w, h=0.16):
 
 
 # ---------- Heatmap-Karten ----------
+def map_trips(trips):
+    return [t for t in trips if not t["off_map"]]
+
+
 def heatmap_post(trips):
-    """4:5, Ausschnitt Deutschland (ohne Paris/Wien)."""
-    mt = [t for t in trips if not t["estonia"]]
+    """4:5, Ausschnitt auf den dichten Kern der Strecken."""
+    mt = map_trips(trips)
     s = stats(trips)
     fig = new_fig(POST)
     W, H = POST
-    ext = extent_for((W, H * 0.84), (47.2, 54.5), center=9.6)
-    draw_map(fig, mt, ext, (0, H * 0.16, W, H * 0.84), 7, extra=("Kufstein",))
-    txt(fig, 0.6, 0.55, "MEIN BAHNJAHR", color=T["accent"], fontsize=22, weight="bold")
-    txt(fig, 0.6, 1.0, "2026", fontsize=66, weight="bold")
+    ext = layout_extent("post", (W, H * 0.84), mt)
+    draw_map(fig, mt, ext, (0, H * 0.16, W, H * 0.84), "post")
+    txt(fig, 0.6, 0.55, KICKER, color=T["accent"], fontsize=22, weight="bold")
+    txt(fig, 0.6, 1.0, str(RUN["year"]), fontsize=66, weight="bold")
     txt(fig, W - 0.6, 0.55, f"{s['n']} Fahrten", fontsize=24, weight="bold", ha="right")
     txt(fig, W - 0.6, 1.0, f"{de(s['km'])} km", fontsize=24, weight="bold", ha="right")
     txt(fig, W - 0.6, 1.6, "Heatmap meiner häufigsten Strecken", color=T["muted"], fontsize=13, ha="right")
-    save(fig, "post", "01_heatmap_deutschland.png")
-
-
-EXTRA = ("Paris Est", "Wien Hbf", "Berlin Hbf", "Hannover Hbf", "Köln Hbf", "Kufstein")
+    save(fig, "post", "01_heatmap_kern.png")
 
 
 def heatmap_wide(trips):
-    """16:9 mit Paris und Wien, Textspalte rechts."""
-    mt = [t for t in trips if not t["estonia"]]
+    """16:9 mit allen Strecken, Textspalte rechts."""
+    mt = map_trips(trips)
     s = stats(trips)
     W, H = WIDE
     fig = new_fig(WIDE)
-    ext = extent_for(WIDE, (47.0, 54.5), left=1.7)
-    draw_map(fig, mt, ext, (0, 0, W, H), 7, font=17, extra=EXTRA)
+    ext = layout_extent("wide", WIDE, mt)
+    draw_map(fig, mt, ext, (0, 0, W, H), "wide", font=17, keepouts=[(12.6, 0, W - 12.6, H)])
     # Verlauf, damit die Textspalte lesbar bleibt
     fade = np.zeros((2, 256, 4))
     fade[..., :3] = to_rgb(T["bg"])
@@ -333,8 +565,8 @@ def heatmap_wide(trips):
     axf.axis("off")
 
     x = 14.0
-    txt(fig, x, 0.7, "MEIN BAHNJAHR", color=T["accent"], fontsize=26, weight="bold")
-    txt(fig, x, 1.15, "2026", fontsize=100, weight="bold")
+    txt(fig, x, 0.7, KICKER, color=T["accent"], fontsize=26, weight="bold")
+    txt(fig, x, 1.15, str(RUN["year"]), fontsize=100, weight="bold")
     items = [(de(s["km"]), "Kilometer"), (str(s["n"]), "Fahrten"),
              (de(s["hours"]), "Stunden im Zug"), (str(s["stations"]), "Bahnhöfe & Haltestellen")]
     y = 3.35
@@ -343,27 +575,27 @@ def heatmap_wide(trips):
         txt(fig, x, y + 0.82, lab, fontsize=17, color=T["muted"])
         y += 1.55
     heat_legend(fig, x, 9.55, 4.6)
-    save(fig, "wide", "01_heatmap_europa.png")
+    save(fig, "wide", "01_heatmap_gesamt.png")
 
 
 def heatmap_story(trips):
-    """9:16, Karte mit Paris und Wien in der Mitte."""
-    mt = [t for t in trips if not t["estonia"]]
+    """9:16, Karte mit allen Strecken in der Mitte."""
+    mt = map_trips(trips)
     s = stats(trips)
     W, H = STORY
     fig = new_fig(STORY)
     mh = 9.6
-    ext = extent_for((W, mh), (46.4, 55.0), center=9.4)
-    draw_map(fig, mt, ext, (0, 3.0, W, mh), 7, font=15, extra=EXTRA)
+    ext = layout_extent("story", (W, mh), mt)
+    draw_map(fig, mt, ext, (0, 3.0, W, mh), "story", font=15)
     edge_fade(fig, 0, 3.0, W, mh)
-    header(fig, "2026", size=80, sub="Heatmap meiner häufigsten Strecken")
+    header(fig, str(RUN["year"]), size=80, sub="Heatmap meiner häufigsten Strecken")
     items = [(de(s["km"]), "Kilometer"), (str(s["n"]), "Fahrten"), (de(s["hours"]), "Stunden im Zug")]
     for i, (big, lab) in enumerate(items):
         cx = W * (i + 0.5) / 3
         txt(fig, cx, 13.3, big, fontsize=40, weight="bold", ha="center", color=T["accent"] if i == 0 else T["text"])
         txt(fig, cx, 14.1, lab, fontsize=15, color=T["muted"], ha="center")
     heat_legend(fig, 2.2, 15.6, W - 4.4)
-    save(fig, "story", "01_heatmap_europa.png")
+    save(fig, "story", "01_heatmap_gesamt.png")
 
 
 # ---------- Karten mit Zahlen und Diagrammen ----------
@@ -372,13 +604,14 @@ def number_card(trips, size, folder):
     s = stats(trips)
     longest = max(trips, key=lambda t: t["km_route"])
     fig = new_fig(size)
-    header(fig, "2026 in Zahlen")
+    header(fig, f"{RUN['year']} in Zahlen")
     items = [
         (de(s["km"]), "Kilometer", f"das sind {de(s['km'] / 40075, 2)}x um die Erde"),
         (f"{s['hours']:.0f}", "Stunden im Zug", f"ca. {de(s['hours'] / 24, 1)} volle Tage"),
-        (f"{s['n']}", "Fahrten", f"im Schnitt {de(s['n'] / 365, 1)} pro Tag"),
+        (f"{s['n']}", "Fahrten", f"im Schnitt {de(s['n'] / days_in_year(), 1)} pro Tag"),
         (f"{s['stations']}", "verschiedene Bahnhöfe und Haltestellen", ""),
-        (f"{longest['km_route']:.0f} km", "längste Fahrt", f"{clean(longest['from_name'])} – {clean(longest['to_name'])}"),
+        (f"{longest['km_route']:.0f} km", "längste Fahrt",
+         shorten(f"{clean(longest['from_name'])} – {clean(longest['to_name'])}", 60)),
         (f"{s['punct'] * 100:.0f} %", "pünktlich angekommen",
          f"(unter 6 min Verspätung), {s['delay_h']:.0f} h Verspätung gesamt"),
     ]
@@ -422,9 +655,16 @@ def month_card(trips, size, folder):
     save(fig, folder, "03_monate.png")
 
 
-TYPE_LABEL = {"ICE": "ICE", "RE": "Regional-Express", "S": "S-Bahn", "RJ": "Railjet", "RJX": "Railjet",
-              "U": "U-Bahn", "STB": "Straßenbahn", "STR": "Straßenbahn", "RB": "Regionalbahn", "IC": "IC",
+# Bekannte Zuggattungen; unbekannte Kürzel erscheinen unverändert, leere als "Sonstige"
+TYPE_LABEL = {"ICE": "ICE", "IC": "IC", "EC": "EuroCity", "ECE": "EuroCity Express", "EN": "EuroNight",
+              "NJ": "Nightjet", "TGV": "TGV", "RE": "Regional-Express", "RB": "Regionalbahn", "S": "S-Bahn",
+              "U": "U-Bahn", "STB": "Straßenbahn", "STR": "Straßenbahn", "RJ": "Railjet", "RJX": "Railjet",
               "BRB": "Bayerische Regiobahn"}
+TYPE_SHORT = {"Bayerische Regiobahn": "Regiobahn BY"}  # für schmale Beschriftungen (Poster)
+
+
+def type_counts(trips, n):
+    return Counter(TYPE_LABEL.get(t["type"], t["type"]) or "Sonstige" for t in trips).most_common(n)
 
 
 def label_bars(ax, rows, colors, height, fs_label, fs_val, unit=""):
@@ -443,8 +683,8 @@ def label_bars(ax, rows, colors, height, fs_label, fs_val, unit=""):
 def top_card(trips, size, folder):
     W, H = size
     routes = Counter(tuple(sorted([clean(t["from_name"]), clean(t["to_name"])])) for t in trips)
-    top = [(f"{a} – {b}", v) for (a, b), v in routes.most_common(6)]
-    types = Counter(TYPE_LABEL.get(t["type"], "Sonstige") for t in trips).most_common(6)
+    top = [(shorten(f"{a} – {b}", 48), v) for (a, b), v in routes.most_common(6)]
+    types = type_counts(trips, 6)
     fig = new_fig(size)
     header(fig, "Meine Lieblingsstrecken")
     avail = H - 3.0 - 0.8
@@ -457,51 +697,55 @@ def top_card(trips, size, folder):
     save(fig, folder, "04_strecken.png")
 
 
-COUNTRY = {"DEU": ("Deutschland", "DE"), "AUT": ("Österreich", "AT"), "FRA": ("Frankreich", "FR"),
-           "NLD": ("Niederlande", "NL"), "EST": ("Estland", "EE"), "CHE": ("Schweiz", "CH"),
-           "BEL": ("Belgien", "BE"), "CZE": ("Tschechien", "CZ"), "POL": ("Polen", "PL"),
-           "DNK": ("Dänemark", "DK"), "LUX": ("Luxemburg", "LU"), "ITA": ("Italien", "IT"),
-           "HUN": ("Ungarn", "HU"), "SVK": ("Slowakei", "SK"), "LTU": ("Litauen", "LT"), "LVA": ("Lettland", "LV")}
-
-
+# ---------- Länder ----------
 def country_stats(trips):
-    """Pro Land: Anzahl Fahrten, die das Land berühren, und gefahrene km (aus der Streckengeometrie, ca.)."""
+    """Pro Land: Anzahl Fahrten, die das Land berühren, und gefahrene km (aus der Streckengeometrie, ca.).
+    Namen (deutsch) und Länderkürzel für die Flaggen stammen aus den Natural-Earth-Daten."""
+    if "countries" in RUN:
+        return RUN["countries"]
     from shapely.geometry import Point, shape
     from shapely.prepared import prep
 
+    pts = np.array([p for t in trips for p in trip_lines(t)])
+    (lo0, la0), (lo1, la1) = pts.min(axis=0) - 1, pts.max(axis=0) + 1
     geoms = []
     for sr in shapefile.Reader(str(HERE / "data/ne_10m_admin_0_countries.shp")).shapeRecords():
         x0, y0, x1, y1 = sr.shape.bbox
-        if x1 < -12 or x0 > 35 or y1 < 35 or y0 > 72:
+        if x1 < lo0 or x0 > lo1 or y1 < la0 or y0 > la1:
             continue
-        geoms.append((sr.record["ADM0_A3"], sr.record["NAME"], prep(shape(sr.shape.__geo_interface__))))
+        rec = sr.record
+        code = rec["ISO_A2_EH"] if re.fullmatch(r"[A-Z]{2}", str(rec["ISO_A2_EH"])) else rec["ISO_A2"]
+        geoms.append((rec["ADM0_A3"], rec["NAME_DE"] or rec["NAME"], code, prep(shape(sr.shape.__geo_interface__))))
 
     def where(lon, lat):
         pt = Point(lon, lat)
-        return next((a for a, _, g in geoms if g.contains(pt)), None)
+        return next((a for a, _, _, g in geoms if g.contains(pt)), None)
 
-    names = {a: n for a, n, _ in geoms}
+    info = {a: (n, c) for a, n, c, _ in geoms}
     count, km = Counter(), Counter()
     for t in trips:
-        pts = trip_lines(t)
-        pts = pts[::4] + [pts[-1]]
+        line = trip_lines(t)
+        line = line[::4] + [line[-1]]
         seen = set()
-        for a, b in zip(pts, pts[1:]):
+        for a, b in zip(line, line[1:]):
             c = where((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             if c:
                 km[c] += line_km([a, b])
                 seen.add(c)
         count.update(seen)
-    return [(a, names[a], count[a], km[a]) for a in sorted(km, key=lambda c: -km[c])]
+    RUN["countries"] = [(a, info[a][0], info[a][1], count[a], km[a]) for a in sorted(km, key=lambda c: -km[c])]
+    return RUN["countries"]
 
 
 EMOJI_FONT = "/System/Library/Fonts/Apple Color Emoji.ttc"
 
 
 def flag_image(code):
-    """Flaggen-Emoji (Apple Color Emoji) als zugeschnittenes RGBA-Bild, oder None ohne Emoji-Schrift."""
+    """Flaggen-Emoji (Apple Color Emoji) als zugeschnittenes RGBA-Bild, oder None ohne Emoji-Schrift/Länderkürzel."""
     from PIL import ImageFont
 
+    if not re.fullmatch(r"[A-Z]{2}", str(code)):
+        return None
     try:
         font = ImageFont.truetype(EMOJI_FONT, 160)  # Bitmap-Schrift, nur diese Größe verfügbar
     except OSError:
@@ -512,21 +756,29 @@ def flag_image(code):
     return im.crop(im.getbbox())
 
 
+def split_rows(rows, max_rows):
+    """Regel: Passen nicht alle Länder auf die Grafik, werden die letzten zu '+ n weitere Länder' zusammengefasst."""
+    if len(rows) <= max_rows:
+        return rows, None
+    shown, rest = rows[: max_rows - 1], rows[max_rows - 1 :]
+    return shown, (len(rest), sum(r[4] for r in rest))
+
+
 def country_card(trips, size, folder):
     from matplotlib.patches import FancyBboxPatch
 
     W, H = size
     rows = country_stats(trips)
     fig = new_fig(size)
-    header(fig, "Meine Länder", sub=f"{len(rows)} Länder mit dem Zug bereist")
+    header(fig, "Meine Länder", sub=f"{len(rows)} {'Land' if len(rows) == 1 else 'Länder'} mit dem Zug bereist")
     cv = axes_in(fig, 0, 0, W, H)
     cv.set_xlim(0, W)
     cv.set_ylim(H, 0)
     cv.axis("off")
     top = 3.3
-    pitch = min(2.2, (H - top - 1.0) / max(len(rows), 1))
-    for i, (a3, en, n, km) in enumerate(rows):
-        de_name, code = COUNTRY.get(a3, (en, a3[:2]))
+    shown, rest = split_rows(rows, int((H - top - 1.0) // 1.35))
+    pitch = min(2.2, (H - top - 1.0) / max(len(shown) + (rest is not None), 1))
+    for i, (_, name, code, n, km) in enumerate(shown):
         y = top + i * pitch
         flag = flag_image(code)
         if flag is not None:
@@ -539,17 +791,19 @@ def country_card(trips, size, folder):
             cv.add_patch(FancyBboxPatch((0.6, y), 1.7, 1.2, boxstyle="round,pad=0,rounding_size=0.22",
                                         fc=T["accent"] if i == 0 else T["bar"], ec="none"))
             cv.text(1.45, y + 0.6, code, color=T["bg"], fontsize=40, weight="bold", ha="center", va="center")
-        cv.text(2.75, y + 0.02, de_name, color=T["text"], fontsize=36, weight="bold", va="top")
+        cv.text(2.75, y + 0.02, name, color=T["text"], fontsize=36, weight="bold", va="top")
         cv.text(2.75, y + 0.78, f"{n} {'Fahrt' if n == 1 else 'Fahrten'}  ·  ca. {de(km)} km", color=T["muted"],
                 fontsize=17, va="top")
+    if rest:
+        y = top + len(shown) * pitch
+        cv.text(0.6, y + 0.3, f"+ {rest[0]} weitere Länder  ·  ca. {de(rest[1])} km", color=T["muted"], fontsize=24,
+                va="top")
     txt(fig, 0.6, H - 0.7, "Kilometer aus der Streckengeometrie berechnet, daher nur ungefähr.",
         color=T["muted"], fontsize=11)
     save(fig, folder, "05_laender.png")
 
 
-A3 = (297 / 25.4, 420 / 25.4)
-
-
+# ---------- A3-Poster ----------
 def poster_a3(trips):
     """A3-Poster (Hochformat) als PDF im aktuellen Farbschema, dazu eine PNG-Vorschau."""
     global DPI
@@ -565,7 +819,7 @@ def _poster_a3(trips):
 
     W, H = A3
     m, gap = 0.7, 0.3
-    mt = [t for t in trips if not t["estonia"]]
+    mt = map_trips(trips)
     s = stats(trips)
     fig = new_fig(A3)
     cv = axes_in(fig, 0, 0, W, H)
@@ -575,14 +829,15 @@ def _poster_a3(trips):
 
     # Karte
     mh = 7.4
-    ext = extent_for((W, mh), (46.7, 54.4), center=9.4)
-    draw_map(fig, mt, ext, (0, 2.3, W, mh), 7, font=13, extra=EXTRA)
+    ext = layout_extent("poster", (W, mh), mt)
+    draw_map(fig, mt, ext, (0, 2.3, W, mh), "poster", font=13,
+             keepouts=[(0, 0, W, 2.95), (m, 8.85, 3.0, 0.5)])
     edge_fade(fig, 0, 2.3, W, mh, fade=0.7)
     heat_legend(fig, m, 8.85, 3.0, h=0.12)
 
     # Kopf
-    txt(fig, m, 0.65, "MEIN BAHNJAHR", color=T["accent"], fontsize=26, weight="bold")
-    txt(fig, m - 0.05, 1.0, "2026", fontsize=110, weight="bold")
+    txt(fig, m, 0.65, KICKER, color=T["accent"], fontsize=26, weight="bold")
+    txt(fig, m - 0.05, 1.0, str(RUN["year"]), fontsize=110, weight="bold")
     txt(fig, W - m, 0.7, "Heatmap meiner Bahnstrecken", color=T["muted"], fontsize=15, ha="right")
     txt(fig, W - m, 1.1, f"{s['n']} Fahrten", fontsize=30, weight="bold", ha="right")
     txt(fig, W - m, 1.65, f"{de(s['km'])} km", fontsize=30, weight="bold", ha="right", color=T["accent"])
@@ -633,8 +888,7 @@ def _poster_a3(trips):
     txt(fig, xs[1], y0 + 1.4, "pünktlich angekommen (unter 6 min Verspätung)", fontsize=10.5, color=T["muted"])
     txt(fig, xs[1], y0 + 1.7, f"{de(s['delay_h'])} Stunden Verspätung gesamt", fontsize=10.5, color=T["muted"])
     heading(xs[1], y0 + 2.15, "Womit ich unterwegs war")
-    types = Counter(TYPE_LABEL.get(t["type"], "Sonstige") for t in trips).most_common(6)
-    types = [("Regiobahn BY" if n.startswith("Bayerische") else n, v) for n, v in types]
+    types = [(shorten(TYPE_SHORT.get(n, n), 18), v) for n, v in type_counts(trips, 6)]
     ax2 = axes_in(fig, xs[1] + 1.2, y0 + 2.8, colw - 1.2, 1.35, facecolor=T["bg"])
     y2 = np.arange(len(types))[::-1]
     ax2.barh(y2, [v for _, v in types], color=T["bar2"], height=0.64)
@@ -650,9 +904,8 @@ def _poster_a3(trips):
 
     # Spalte 3: Länder
     heading(xs[2], y0, "Länder")
-    rows = country_stats(trips)
-    for i, (a3, en, n, kmc) in enumerate(rows):
-        de_name, code = COUNTRY.get(a3, (en, a3[:2]))
+    shown, rest = split_rows(country_stats(trips), 5)
+    for i, (_, name, code, n, kmc) in enumerate(shown):
         yy = y0 + 0.75 + i * 0.73
         flag = flag_image(code)
         if flag is not None:
@@ -661,9 +914,12 @@ def _poster_a3(trips):
             fa = axes_in(fig, xs[2], yy + (0.6 - fh) / 2, fw, fh)
             fa.imshow(np.asarray(flag), interpolation="lanczos")
             fa.axis("off")
-        txt(fig, xs[2] + 0.95, yy - 0.02, de_name, fontsize=16, weight="bold")
+        txt(fig, xs[2] + 0.95, yy - 0.02, shorten(name, 22), fontsize=16, weight="bold")
         txt(fig, xs[2] + 0.95, yy + 0.3, f"{n} {'Fahrt' if n == 1 else 'Fahrten'} · ca. {de(kmc)} km",
             fontsize=11, color=T["muted"])
+    if rest:
+        yy = y0 + 0.75 + len(shown) * 0.73
+        txt(fig, xs[2], yy + 0.1, f"+ {rest[0]} weitere Länder · ca. {de(rest[1])} km", fontsize=12, color=T["muted"])
 
     # Fußzeile
     longest = max(trips, key=lambda t: t["km_route"])
@@ -671,19 +927,39 @@ def _poster_a3(trips):
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
     foot = (f"Längste Fahrt {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
             f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof {st[0][0]} ({st[0][1]} Ein-/Ausstiege)")
-    txt(fig, W / 2, 16.07, foot, fontsize=10.5, color=T["text"], ha="center")
+    txt(fig, W / 2, 16.07, shorten(foot, 150), fontsize=10.5, color=T["text"], ha="center")
 
-    d = OUT / T["name"] / "poster"
+    d = RUN["out"] / T["name"] / "poster"
     d.mkdir(parents=True, exist_ok=True)
     fig.savefig(d / "poster_A3.pdf", facecolor=T["bg"])
     fig.savefig(d / "poster_A3_vorschau.png", dpi=150, facecolor=T["bg"])
     plt.close(fig)
-    print("geschrieben:", (d / "poster_A3.pdf").relative_to(HERE))
+    print("geschrieben:", _shown(d / "poster_A3.pdf"))
 
 
-def main(themes):
-    trips = load()
-    assert all(t["dt"].year == 2026 for t in trips), "fahrten.json enthält Fahrten außerhalb 2026"
+# ---------- Ablauf ----------
+def main():
+    ap = argparse.ArgumentParser(description="Bahnjahr-Grafiken aus einem Fahrten-Export erzeugen.")
+    ap.add_argument("themes", nargs="*", help=f"Farbvarianten ({' | '.join(THEMES)}), Standard: alle")
+    ap.add_argument("--input", default=str(HERE / "fahrten.json"), help="Fahrten-Export (JSON)")
+    ap.add_argument("--year", type=int, help="Jahr (Standard: jüngstes Jahr im Datensatz)")
+    ap.add_argument("--out", default=str(HERE / "out"), help="Ausgabeordner")
+    ap.add_argument("--config", help="Feintuning-Datei, oder 'none' (Standard: config.json, falls zum Datensatz passend)")
+    ap.add_argument("--map-radius-km", type=float, help="Karten: Fahrten weiter als das vom Schwerpunkt auslassen")
+    ap.add_argument("--timezone", default="Europe/Berlin", help="Zeitzone für Jahres- und Monatszuordnung")
+    ap.add_argument("--poster-theme", default="glut", help="Farbvariante, für die das A3-Poster erzeugt wird")
+    args = ap.parse_args()
+
+    themes = args.themes or list(THEMES)
+    unknown = [t for t in themes if t not in THEMES]
+    if unknown:
+        raise SystemExit(f"Unbekannte Farbvariante: {', '.join(unknown)} (verfügbar: {', '.join(THEMES)})")
+    RUN.update(tz=ZoneInfo(args.timezone), out=Path(args.out))
+    year, trips = select_year(load_trips(args.input), args.year)
+    RUN.update(year=year, cfg=load_config(args.config, trips))
+    mark_off_map(trips, args.map_radius_km)
+    print(f"{len(trips)} Fahrten im Jahr {year}")
+
     for name in themes:
         set_theme(name)
         heatmap_post(trips)
@@ -694,9 +970,9 @@ def main(themes):
             month_card(trips, size, folder)
             top_card(trips, size, folder)
             country_card(trips, size, folder)
-        if name == "glut":
+        if name == args.poster_theme:
             poster_a3(trips)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or list(THEMES))
+    main()
