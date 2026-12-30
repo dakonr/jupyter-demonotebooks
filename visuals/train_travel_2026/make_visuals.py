@@ -65,7 +65,7 @@ THEMES = {
                  accent="#ffb43c", bar="#d1307f", bar_hi="#ffb43c", bar2="#7a1fa2",
                  heat=["#2b0a5e", "#7a1fa2", "#d1307f", "#ff6b35", "#ffb43c", "#fff3c4"]),
     # hell, Papier-Look: Gelb -> Orange -> Rot -> Dunkelviolett
-    "papier": dict(bg="#f6f1e7", land="#ebe4d4", border="#cdc3ab", text="#1c2233", muted="#7a7466",
+    "papier": dict(bg="#ffffff", land="#ebe4d4", border="#cdc3ab", text="#1c2233", muted="#7a7466",
                    accent="#d9381e", bar="#e0572f", bar_hi="#8a1538", bar2="#5a2a7a",
                    heat=["#f9d27a", "#f2993f", "#dc4a26", "#a31d3d", "#4a0f4f"]),
 }
@@ -838,7 +838,7 @@ def _poster_a3(trips):
     # Kopf
     txt(fig, m, 0.65, KICKER, color=T["accent"], fontsize=26, weight="bold")
     txt(fig, m - 0.05, 1.0, str(RUN["year"]), fontsize=110, weight="bold")
-    txt(fig, W - m, 0.7, "Heatmap meiner Bahnstrecken", color=T["muted"], fontsize=15, ha="right")
+    # txt(fig, W - m, 0.7, "Heatmap meiner Bahnstrecken", color=T["muted"], fontsize=15, ha="right")
     txt(fig, W - m, 1.1, f"{s['n']} Fahrten", fontsize=30, weight="bold", ha="right")
     txt(fig, W - m, 1.65, f"{de(s['km'])} km", fontsize=30, weight="bold", ha="right", color=T["accent"])
 
@@ -925,8 +925,8 @@ def _poster_a3(trips):
     longest = max(trips, key=lambda t: t["km_route"])
     st, _ = top_stations(trips, 1)
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
-    foot = (f"Längste Fahrt {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
-            f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof {st[0][0]} ({st[0][1]} Ein-/Ausstiege)")
+    foot = (f"Längste Fahrt: {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
+            f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof: {st[0][0]} mit {st[0][1]} Ein-/Ausstiegen")
     txt(fig, W / 2, 16.07, shorten(foot, 150), fontsize=10.5, color=T["text"], ha="center")
 
     d = RUN["out"] / T["name"] / "poster"
