@@ -632,18 +632,17 @@ def _poster_a3(trips):
     txt(fig, xs[0], y0 + 3.75, f"Spitzenmonat {MONTHS[pk]}: {de(km[pk])} km in {cnt[pk]} Fahrten",
         fontsize=10.5, color=T["muted"])
 
-    # Spalte 2: Strecken und Zugarten
-    heading(xs[1], y0, "Lieblingsstrecken")
-    routes = Counter(tuple(sorted([clean(t["from_name"]), clean(t["to_name"])])) for t in trips)
-    top = [(f"{a} – {b}", v) for (a, b), v in routes.most_common(5)]
-    label_bars(axes_in(fig, xs[1], y0 + 0.65, colw, 1.9, facecolor=T["bg"]), top,
-               [T["accent"]] + [T["bar"]] * 4, 0.36, 11, 12, "x")
-    heading(xs[1], y0 + 2.75, "Womit ich unterwegs war")
-    types = Counter(TYPE_LABEL.get(t["type"], "Sonstige") for t in trips).most_common(4)
+    # Spalte 2: Pünktlichkeit und Zugarten
+    heading(xs[1], y0, "Pünktlichkeit")
+    txt(fig, xs[1], y0 + 0.6, f"{s['punct'] * 100:.0f} %", fontsize=48, weight="bold", color=T["accent"])
+    txt(fig, xs[1], y0 + 1.4, "pünktlich angekommen (unter 6 min Verspätung)", fontsize=10.5, color=T["muted"])
+    txt(fig, xs[1], y0 + 1.7, f"{de(s['delay_h'])} Stunden Verspätung gesamt", fontsize=10.5, color=T["muted"])
+    heading(xs[1], y0 + 2.4, "Womit ich unterwegs war")
+    types = Counter(TYPE_LABEL.get(t["type"], "Sonstige") for t in trips).most_common(6)
     types = [("Regiobahn BY" if n.startswith("Bayerische") else n, v) for n, v in types]
-    ax2 = axes_in(fig, xs[1] + 1.15, y0 + 3.4, colw - 1.15, 0.95, facecolor=T["bg"])
+    ax2 = axes_in(fig, xs[1] + 1.2, y0 + 3.05, colw - 1.2, 1.35, facecolor=T["bg"])
     y2 = np.arange(len(types))[::-1]
-    ax2.barh(y2, [v for _, v in types], color=T["bar2"], height=0.62)
+    ax2.barh(y2, [v for _, v in types], color=T["bar2"], height=0.64)
     for yi, (nm, v) in zip(y2, types):
         ax2.text(v + types[0][1] * 0.03, yi, str(v), va="center", color=T["text"], fontsize=11, weight="bold")
     ax2.set_yticks(y2)
@@ -654,34 +653,29 @@ def _poster_a3(trips):
     for sp in ax2.spines.values():
         sp.set_visible(False)
 
-    # Spalte 3: Länder und Pünktlichkeit
+    # Spalte 3: Länder
     heading(xs[2], y0, "Länder")
     rows = country_stats(trips)
     for i, (a3, en, n, kmc) in enumerate(rows):
         de_name, code = COUNTRY.get(a3, (en, a3[:2]))
-        yy = y0 + 0.7 + i * 0.47
+        yy = y0 + 0.75 + i * 0.73
         flag = flag_image(code)
         if flag is not None:
-            fw = 0.5
+            fw = 0.72
             fh = fw * flag.height / flag.width
-            fa = axes_in(fig, xs[2], yy + (0.42 - fh) / 2, fw, fh)
+            fa = axes_in(fig, xs[2], yy + (0.6 - fh) / 2, fw, fh)
             fa.imshow(np.asarray(flag), interpolation="lanczos")
             fa.axis("off")
-        txt(fig, xs[2] + 0.75, yy - 0.04, de_name, fontsize=14, weight="bold")
-        txt(fig, xs[2] + 0.75, yy + 0.24, f"{n} {'Fahrt' if n == 1 else 'Fahrten'} · ca. {de(kmc)} km",
-            fontsize=10, color=T["muted"])
-    heading(xs[2], y0 + 3.2, "Pünktlichkeit")
-    txt(fig, xs[2], y0 + 3.7, f"{s['punct'] * 100:.0f} %", fontsize=36, weight="bold", color=T["accent"])
-    txt(fig, xs[2] + 1.45, y0 + 3.82, "pünktlich angekommen\n(unter 6 min Verspätung)",
-        fontsize=10, color=T["muted"], linespacing=1.4)
+        txt(fig, xs[2] + 0.95, yy - 0.02, de_name, fontsize=16, weight="bold")
+        txt(fig, xs[2] + 0.95, yy + 0.3, f"{n} {'Fahrt' if n == 1 else 'Fahrten'} · ca. {de(kmc)} km",
+            fontsize=11, color=T["muted"])
 
     # Fußzeile
     longest = max(trips, key=lambda t: t["km_route"])
     st, _ = top_stations(trips, 1)
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
     foot = (f"Längste Fahrt {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
-            f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof {st[0][0]} ({st[0][1]} Ein-/Ausstiege)"
-            f"  ·  {de(s['delay_h'])} h Verspätung")
+            f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof {st[0][0]} ({st[0][1]} Ein-/Ausstiege)")
     txt(fig, W / 2, 16.07, foot, fontsize=10.5, color=T["muted"], ha="center")
 
     d = OUT / T["name"] / "poster"
