@@ -68,6 +68,7 @@ GRID = "#B9CFE6"
 REPORTED = "#B34700"  # signal orange — 5.5:1; "reported", filled
 REPORTED_SOFT = "#FFD9B3"  # decorative tint only
 TREND = "#00705A"  # emerald — 6.1:1; dashed trend line
+FRONTIER_LINE = "#8196AB"  # muted slate — "largest model so far", background line
 HIGHLIGHT = "#C2185B"  # magenta — 5.9:1; own-estimate (GPU-years) stat only
 ESTIMATED = "#0057D9"  # cobalt blue — 6.2:1; "estimated", hollow rings
 ESTIMATED_LIGHT = "#7FA9DC"  # unit-chart fill (516 estimated squares)
@@ -621,7 +622,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     # Era bands in the plot; labels in a slim strip just above it so the busy
     # upper-right corner stays clear for the 2020s data and its callouts.
     eras = [
-        (1947, 2012, None, "FRÜHE NETZE"),
+        (1947, 2012, None, None),
         (2012, 2017, TREND, "DEEP LEARNING"),
         (2017, 2022, HIGHLIGHT, "TRANSFORMER"),
         (2022, 2029, REPORTED, "SPITZENMODELLE"),
@@ -632,6 +633,8 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     for start, end, colour, label in eras:
         if colour is not None:
             ax.axvspan(start, end, color=colour, alpha=0.08, zorder=0, lw=0)
+        if label is None:
+            continue
         x_display, _ = ax.transData.transform(((start + end) / 2, 1.0))
         fig.text(
             x_display / fig.bbox.width,
@@ -689,29 +692,22 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
     )
 
     # Frontier (step) with a light halo, plus record markers
-    ax.step(df["x"], df["frontier"], where="post", color=CARD, lw=4.8, zorder=3.5)
-    ax.step(df["x"], df["frontier"], where="post", color=INK, lw=2.2, zorder=4)
+    # Kept in the background (below all model dots) so it never covers them.
+    ax.step(df["x"], df["frontier"], where="post", color=FRONTIER_LINE, lw=1.5, alpha=0.85, zorder=1.6)
     ax.scatter(
         ctx.records["x"],
         ctx.records["compute"],
-        s=12 * fs,
-        color=INK,
-        zorder=5,
+        s=8 * fs,
+        color=FRONTIER_LINE,
+        alpha=0.85,
+        zorder=1.7,
         linewidths=0,
     )
 
-    # Exponential fit, clipped to the last data point (no silent extrapolation)
-    end_x = float(ctx.data_end.year) + float(ctx.data_end.dayofyear) / 366.0
-    years = np.linspace(2010, end_x, 160)
-    fit_values = 10 ** (ctx.intercept + ctx.slope * (years - 2010))
-    ax.plot(years, fit_values, color=TREND, lw=2.3, ls=(0, (5, 3)), zorder=5)
-
     # Doubling-time callout in the empty upper-left area
-    lo, hi = ctx.doubling_range
     r2_math = fmt_de(ctx.r2, 2).replace(",", "{,}")
     callout = (
         f"Seit 2010: Verdopplung alle {fmt_de(ctx.doubling_months, 1)} Monate\n"
-        f"Vier Rechenvarianten ergeben {fmt_de(lo, 1)}–{fmt_de(hi, 1)} Monate\n"
         f"(Log-linearer Trend des Maximalwerts, $R^2 = {r2_math}$)"
     )
     ax.text(
@@ -736,8 +732,7 @@ def draw_frontier(ax: plt.Axes, ctx: Context, fs: float = 1.0) -> None:
         Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
                markeredgecolor=ESTIMATED, markeredgewidth=0.9, markersize=6.5,
                label=f"Von Epoch AI geschätzt ({len(estimated)})"),
-        Line2D([], [], color=INK, lw=2.0, label="Größtes Modell bis dato"),
-        Line2D([], [], color=TREND, lw=2.0, ls=(0, (5, 3)), label="Log-linearer Trend ab 2010"),
+        Line2D([], [], color=FRONTIER_LINE, lw=1.5, label="Größtes Modell bis dato"),
         Patch(facecolor=ESTIMATED, alpha=0.18, label="Dokumentierte Schätzunsicherheit (bis Faktor 31)"),
     ]
     ax.legend(
@@ -1226,10 +1221,8 @@ def draw_footer(fig: plt.Figure, ctx: Context) -> None:
         (
             22.40,
             "METHODIK & GRENZEN",
-            f"Trend ab 2010: log-linearer Trend des Maximalwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)});\n"
-            f"vier Rechenvarianten ergeben {fmt_de(ctx.doubling_range[0], 1)}–{fmt_de(ctx.doubling_range[1], 1)} Monate Verdopplungszeit.\n"
-            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen (Band im Hauptdiagramm).\n"
-            "Nur Modelle mit Rechenleistungswert sind gezeigt; frühe Jahrzehnte enthalten nur besonders große Modelle.",
+            f"Verdopplungszeit ab 2010: log-linearer Trend des Maximalwerts (Monatswerte, $R^2$ = {fmt_de(ctx.r2, 2)}).\n"
+            "Schätzungen können laut Epoch AI um Faktor ~31 (90 %-Intervall) abweichen (Band im Hauptdiagramm).",
         ),
     ]
     for x, heading, body in columns:
