@@ -540,8 +540,7 @@ def country_card(trips, size, folder):
                                         fc=T["accent"] if i == 0 else T["bar"], ec="none"))
             cv.text(1.45, y + 0.6, code, color=T["bg"], fontsize=40, weight="bold", ha="center", va="center")
         cv.text(2.75, y + 0.02, de_name, color=T["text"], fontsize=36, weight="bold", va="top")
-        km_txt = f"{de(km)} km" if km >= 10 else f"{de(km)} km"
-        cv.text(2.75, y + 0.78, f"{n} {'Fahrt' if n == 1 else 'Fahrten'}  ·  ca. {km_txt}", color=T["muted"],
+        cv.text(2.75, y + 0.78, f"{n} {'Fahrt' if n == 1 else 'Fahrten'}  ·  ca. {de(km)} km", color=T["muted"],
                 fontsize=17, va="top")
     txt(fig, 0.6, H - 0.7, "Kilometer aus der Streckengeometrie berechnet, daher nur ungefähr.",
         color=T["muted"], fontsize=11)
@@ -685,10 +684,6 @@ def _poster_a3(trips):
 def main(themes):
     trips = load()
     assert all(t["dt"].year == 2026 for t in trips), "fahrten.json enthält Fahrten außerhalb 2026"
-    # Plausibilitätscheck: gekürzte Polyline vs. km_route
-    bad = [t for t in trips if t["polyline"] and abs(line_km(trip_lines(t)) / max(t["km_route"], 0.1) - 1) > 0.3
-           and t["km_route"] > 5]
-    print(f"Polyline-Länge weicht >30 % von km_route ab: {len(bad)} von {len(trips)}")
     for name in themes:
         set_theme(name)
         heatmap_post(trips)
