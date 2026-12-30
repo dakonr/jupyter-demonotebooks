@@ -21,16 +21,16 @@ bereiste Länder.
 
 ## Werkzeuge
 
-| Werkzeug | Verwendungszweck |
-|---|---|
-| Python 3.12 | Laufzeitumgebung |
-| [uv](https://docs.astral.sh/uv/) | Abhängigkeitsverwaltung (zentrales `pyproject.toml`/`uv.lock` im Repository-Root) |
-| matplotlib 3.11 | Sämtliche Grafiken (Heatmap, Balkendiagramme, Textlayout, PDF-Export) |
-| NumPy 2.6 | Numerische Berechnungen (Distanzen, Pixel-Raster der Heatmap, Perzentile für die Ausreißerregel) |
-| SciPy 1.18 | Gauß-Weichzeichnung der Heatmap (`scipy.ndimage.gaussian_filter`) |
-| Pillow 13 | Rasterung der Streckenlinien zu Pixel-Zählungen; Rendern der Flaggen-Emojis |
-| PyShp 3.2 / Shapely 2.2 | Einlesen der Natural-Earth-Shapefiles bzw. geometrische Zuordnung von Streckenpunkten zu Ländern |
-| Apple Color Emoji (Systemschrift) | Flaggensymbole in der Länderübersicht |
+| Werkzeug                          | Verwendungszweck                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Python 3.12                       | Laufzeitumgebung                                                                                 |
+| [uv](https://docs.astral.sh/uv/)  | Abhängigkeitsverwaltung (zentrales `pyproject.toml`/`uv.lock` im Repository-Root)                |
+| matplotlib 3.11                   | Sämtliche Grafiken (Heatmap, Balkendiagramme, Textlayout, PDF-Export)                            |
+| NumPy 2.6                         | Numerische Berechnungen (Distanzen, Pixel-Raster der Heatmap, Perzentile für die Ausreißerregel) |
+| SciPy 1.18                        | Gauß-Weichzeichnung der Heatmap (`scipy.ndimage.gaussian_filter`)                                |
+| Pillow 13                         | Rasterung der Streckenlinien zu Pixel-Zählungen; Rendern der Flaggen-Emojis                      |
+| PyShp 3.2 / Shapely 2.2           | Einlesen der Natural-Earth-Shapefiles bzw. geometrische Zuordnung von Streckenpunkten zu Ländern |
+| Apple Color Emoji (Systemschrift) | Flaggensymbole in der Länderübersicht                                                            |
 
 ## Methodik (Kurzfassung)
 
@@ -38,6 +38,8 @@ Das Skript leitet Jahr, Kartenausschnitt, hervorgehobene Bahnhöfe und bereiste 
 ab (keine für diesen Datensatz hartcodierte Logik). Für die Heatmap wird je Fahrt nur der tatsächlich gefahrene
 Abschnitt der Zugpolyline verwendet (nicht die gesamte Zugfahrt vor/nach Ein-/Ausstieg). Fahrten, deren
 Start oder Ziel weiter als 900 km bzw. das 2,5-Fache des 95. Perzentils vom Schwerpunkt aller Fahrten entfernt
-liegt, werden in Kartenansichten ausgeblendet (hier: eine Fahrt nach Tallinn/Estland), fließen aber weiterhin in
+liegt, werden in Kartenansichten ausgeblendet (hier: eine Fahrt nach/in Tallinn/Estland), fließen aber weiterhin in
 alle Kennzahlen ein. Pünktlich ist eine Fahrt bei unter 6 Minuten Ankunftsverspätung. Details zu allen Regeln,
-der Konfigurationsdatei `config.json`.
+der Konfigurationsdatei `config.json` in der weitere Einstellungen vorgenommen werden können unter anderem die Umsteigebahnhöfe welche auf der Heatmap angezeigt werden sollen und an welcher Position dieses Label gesetzt wird.
+Die Positionierung der Städtelabel auf der Karte wurde manuell, iterativ vorgenommen.
+Die Visualisierungen wurden zusätzlich in Formaten für soziale Netzwerke zur Veröffentlichung aufbereitet und exportiert, welche bei Interesse nachgeliefert werden können.
