@@ -27,10 +27,21 @@ Oder, nach `uv sync` im Root, über `uv run` von überall im Repository:
 uv run --project /pfad/zum/repo python visuals/train_travel_2026/make_visuals.py
 ```
 
+### Geodaten einmalig herunterladen
+
+Die Länderumrisse (`data/ne_10m_admin_0_countries.*`, [Natural Earth](https://www.naturalearthdata.com/), Admin 0,
+10m) liegen **nicht** im Repository (`.gitignore`: `ne_*`, `ne.zip`) und müssen einmalig heruntergeladen werden:
+
+```bash
+../../.venv/bin/python download_data.py
+```
+
+Das Skript lädt nur, was fehlt oder nicht zur erwarteten Dateigröße passt; `--force` lädt alles neu herunter. Quelle
+ist der [GitHub-Spiegel des Datensatzes](https://github.com/nvkelso/natural-earth-vector) (Version 5.1.1), da
+naturalearthdata.com selbst öfter nicht erreichbar ist. Ohne `data/`-Ordner bricht `make_visuals.py` beim Start ab.
+
 Weitere Optionen: `--config none|PFAD`, `--map-radius-km N`, `--timezone ZONE`, `--poster-theme NAME` (mehrfach
 angebbar, Standard: Poster für alle gewählten Farbvarianten).
-Die Länderumrisse (`data/ne_10m_admin_0_countries.*`) stammen von [Natural Earth](https://www.naturalearthdata.com/)
-(Admin 0, 10m, mit Spalten `NAME_DE`, `ISO_A2_EH`).
 
 Ausgabe unter `<out>/<variante>/`: `post/` (4:5), `story/` (9:16), `wide/` (16:9), `poster/` (A3-PDF und PNG-Vorschau).
 
