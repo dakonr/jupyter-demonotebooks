@@ -246,7 +246,7 @@ def heat_rgba(acc):
 
 OFFS = {"Würzburg": (-0.12, -0.12, "right"), "Bamberg": (0.14, 0.14, "left"), "Forchheim": (0.14, -0.06, "left"),
         "Nürnberg": (0.14, -0.22, "left"), "Wien": (-0.15, 0.12, "right"), "Köln": (-0.15, 0.1, "right"),
-        "Berlin": (0.15, 0.1, "left"), "Paris": (0.15, 0.1, "left"), "Hannover": (0.15, 0.1, "left")}
+        "Berlin": (0.15, 0.1, "left"), "Kufstein": (0.14, -0.12, "left"), "Paris": (0.15, 0.1, "left"), "Hannover": (0.15, 0.1, "left")}
 
 
 def draw_map(fig, trips, extent, rect, labels, font=15, extra=()):
@@ -308,7 +308,7 @@ def heatmap_post(trips):
     fig = new_fig(POST)
     W, H = POST
     ext = extent_for((W, H * 0.84), (47.2, 54.5), center=9.6)
-    draw_map(fig, mt, ext, (0, H * 0.16, W, H * 0.84), 7)
+    draw_map(fig, mt, ext, (0, H * 0.16, W, H * 0.84), 7, extra=("Kufstein",))
     txt(fig, 0.6, 0.55, "MEIN BAHNJAHR", color=T["accent"], fontsize=22, weight="bold")
     txt(fig, 0.6, 1.0, "2026", fontsize=66, weight="bold")
     txt(fig, W - 0.6, 0.55, f"{s['n']} Fahrten", fontsize=24, weight="bold", ha="right")
@@ -317,7 +317,7 @@ def heatmap_post(trips):
     save(fig, "post", "01_heatmap_deutschland.png")
 
 
-EXTRA = ("Paris Est", "Wien Hbf", "Berlin Hbf", "Hannover Hbf", "Köln Hbf")
+EXTRA = ("Paris Est", "Wien Hbf", "Berlin Hbf", "Hannover Hbf", "Köln Hbf", "Kufstein")
 
 
 def heatmap_wide(trips):
@@ -580,9 +580,9 @@ def _poster_a3(trips):
 
     # Karte
     mh = 7.4
-    ext = extent_for((W, mh), (47.3, 54.4), center=9.4)
+    ext = extent_for((W, mh), (46.7, 54.4), center=9.4)
     draw_map(fig, mt, ext, (0, 2.3, W, mh), 7, font=13, extra=EXTRA)
-    edge_fade(fig, 0, 2.3, W, mh, fade=1.1)
+    edge_fade(fig, 0, 2.3, W, mh, fade=0.7)
     heat_legend(fig, m, 8.85, 3.0, h=0.12)
 
     # Kopf
