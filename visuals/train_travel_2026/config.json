@@ -33,7 +33,8 @@
  },
  "labels": {
   "post": [
-   "Kufstein"
+   "Kufstein",
+   "Amsterdam Centraal"
   ],
   "wide": [
    "Paris Est",
@@ -41,7 +42,8 @@
    "Berlin Hbf",
    "Hannover Hbf",
    "Köln Hbf",
-   "Kufstein"
+   "Kufstein",
+   "Amsterdam Centraal"
   ],
   "story": [
    "Paris Est",
@@ -49,7 +51,8 @@
    "Berlin Hbf",
    "Hannover Hbf",
    "Köln Hbf",
-   "Kufstein"
+   "Kufstein",
+   "Amsterdam Centraal"
   ],
   "poster": [
    "Paris Est",
@@ -57,7 +60,8 @@
    "Berlin Hbf",
    "Hannover Hbf",
    "Köln Hbf",
-   "Kufstein"
+   "Kufstein",
+   "Amsterdam Centraal"
   ]
  },
  "label_offset_scale": 1.0,
@@ -69,7 +73,7 @@
   ],
   "Bamberg": [
    0.14,
-   0.14,
+   0.0,
    "left"
   ],
   "Forchheim": [
@@ -79,17 +83,17 @@
   ],
   "Nürnberg": [
    0.14,
-   -0.22,
+   -0.04,
    "left"
   ],
   "Wien": [
-   -0.15,
+   -0.0,
    0.12,
    "right"
   ],
   "Köln": [
-   -0.15,
-   0.1,
+   -0.1,
+   -0.05,
    "right"
   ],
   "Berlin": [
@@ -103,13 +107,13 @@
    "left"
   ],
   "Paris": [
-   0.15,
+   0.0,
    0.1,
    "left"
   ],
   "Hannover": [
-   0.15,
-   0.1,
+   -0.4,
+   0.2,
    "left"
   ]
  }
