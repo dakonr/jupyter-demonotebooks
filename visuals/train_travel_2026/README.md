@@ -27,7 +27,8 @@ Oder, nach `uv sync` im Root, über `uv run` von überall im Repository:
 uv run --project /pfad/zum/repo python visuals/train_travel_2026/make_visuals.py
 ```
 
-Weitere Optionen: `--config none|PFAD`, `--map-radius-km N`, `--timezone ZONE`, `--poster-theme NAME`.
+Weitere Optionen: `--config none|PFAD`, `--map-radius-km N`, `--timezone ZONE`, `--poster-theme NAME` (mehrfach
+angebbar, Standard: Poster für alle gewählten Farbvarianten).
 Die Länderumrisse (`data/ne_10m_admin_0_countries.*`) stammen von [Natural Earth](https://www.naturalearthdata.com/)
 (Admin 0, 10m, mit Spalten `NAME_DE`, `ISO_A2_EH`).
 

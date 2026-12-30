@@ -947,13 +947,18 @@ def main():
     ap.add_argument("--config", help="Feintuning-Datei, oder 'none' (Standard: config.json, falls zum Datensatz passend)")
     ap.add_argument("--map-radius-km", type=float, help="Karten: Fahrten weiter als das vom Schwerpunkt auslassen")
     ap.add_argument("--timezone", default="Europe/Berlin", help="Zeitzone für Jahres- und Monatszuordnung")
-    ap.add_argument("--poster-theme", default="glut", help="Farbvariante, für die das A3-Poster erzeugt wird")
+    ap.add_argument("--poster-theme", action="append",
+                     help=f"Farbvariante(n), für die das A3-Poster erzeugt wird (mehrfach angebbar), Standard: alle")
     args = ap.parse_args()
 
     themes = args.themes or list(THEMES)
     unknown = [t for t in themes if t not in THEMES]
     if unknown:
         raise SystemExit(f"Unbekannte Farbvariante: {', '.join(unknown)} (verfügbar: {', '.join(THEMES)})")
+    poster_themes = args.poster_theme or list(THEMES)
+    unknown_poster = [t for t in poster_themes if t not in THEMES]
+    if unknown_poster:
+        raise SystemExit(f"Unbekannte Poster-Farbvariante: {', '.join(unknown_poster)} (verfügbar: {', '.join(THEMES)})")
     RUN.update(tz=ZoneInfo(args.timezone), out=Path(args.out))
     year, trips = select_year(load_trips(args.input), args.year)
     RUN.update(year=year, cfg=load_config(args.config, trips))
@@ -970,7 +975,7 @@ def main():
             month_card(trips, size, folder)
             top_card(trips, size, folder)
             country_card(trips, size, folder)
-        if name == args.poster_theme:
+        if name in poster_themes:
             poster_a3(trips)
 
 
