@@ -637,10 +637,10 @@ def _poster_a3(trips):
     txt(fig, xs[1], y0 + 0.6, f"{s['punct'] * 100:.0f} %", fontsize=48, weight="bold", color=T["accent"])
     txt(fig, xs[1], y0 + 1.4, "pünktlich angekommen (unter 6 min Verspätung)", fontsize=10.5, color=T["muted"])
     txt(fig, xs[1], y0 + 1.7, f"{de(s['delay_h'])} Stunden Verspätung gesamt", fontsize=10.5, color=T["muted"])
-    heading(xs[1], y0 + 2.4, "Womit ich unterwegs war")
+    heading(xs[1], y0 + 2.15, "Womit ich unterwegs war")
     types = Counter(TYPE_LABEL.get(t["type"], "Sonstige") for t in trips).most_common(6)
     types = [("Regiobahn BY" if n.startswith("Bayerische") else n, v) for n, v in types]
-    ax2 = axes_in(fig, xs[1] + 1.2, y0 + 3.05, colw - 1.2, 1.35, facecolor=T["bg"])
+    ax2 = axes_in(fig, xs[1] + 1.2, y0 + 2.8, colw - 1.2, 1.35, facecolor=T["bg"])
     y2 = np.arange(len(types))[::-1]
     ax2.barh(y2, [v for _, v in types], color=T["bar2"], height=0.64)
     for yi, (nm, v) in zip(y2, types):
@@ -676,7 +676,7 @@ def _poster_a3(trips):
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
     foot = (f"Längste Fahrt {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
             f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof {st[0][0]} ({st[0][1]} Ein-/Ausstiege)")
-    txt(fig, W / 2, 16.07, foot, fontsize=10.5, color=T["muted"], ha="center")
+    txt(fig, W / 2, 16.07, foot, fontsize=10.5, color=T["text"], ha="center")
 
     d = OUT / T["name"] / "poster"
     d.mkdir(parents=True, exist_ok=True)
