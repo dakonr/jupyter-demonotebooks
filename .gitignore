@@ -1,3 +1,6 @@
 .ipynb_checkpoints/
 .DS_Store
 *.pyc
+.venv
+ne.zip
+ne_*
