@@ -142,10 +142,12 @@ Outputs: `v4_priority_retention_top5000.csv` (gave 2019, ranked by value at risk
 
 ## 9) Reproduce
 
+Dependencies are managed centrally for the whole repository with `uv` (see the root [README.md](../../README.md)).
+Once, from the repository root: `uv sync`. Then:
+
 ```bash
 cd visuals/customer_segmentation
-pip install numpy pandas scikit-learn matplotlib seaborn scipy openpyxl plotly
-python3 customer_segmentation_analysis_v4.py     # ~1–2 minutes, seed 42
+../../.venv/bin/python customer_segmentation_analysis_v4.py     # ~1–2 minutes, seed 42
 ```
 
 Outputs: `v4_01…v4_13_*.png`, `v4_rfm_cube_interactive.html`, `v4_kmeans_3d_interactive.html`, `v4_segmentation_results.csv.gz` (`;` separator, `,` decimal), `v4_priority_*_top5000.csv`, `v4_rfm_summary.csv`, `v4_kmeans_summary.csv`, `v4_value_lifecycle_matrix.csv`, `v4_validation_metrics.csv`, `v4_insight_log.txt`.

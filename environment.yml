@@ -1,8 +1,0 @@
-name: demo-notebooks
-channels:
-  - conda-forge
-dependencies:
-# Core pangeo jupyterhub requirements
-  - python=3.10
-  - pip:
-    - -r requirements.txt

@@ -1,0 +1,47 @@
+[project]
+name = "jupyter-demonotebooks"
+version = "0.1.0"
+description = "Sammlung von Demo-Notebooks, Analysen und Visualisierungen (ein gemeinsames Environment für alle Unterordner)"
+readme = "README.md"
+requires-python = ">=3.12"
+# Laufzeit-Abhängigkeiten, die von Skripten und Notebooks im Repository direkt importiert werden.
+dependencies = [
+    "joblib",
+    "matplotlib",
+    "numpy",
+    "openpyxl",       # pandas.read_excel (Titanic.xlsx, Task_3.xlsx)
+    "pandas",
+    "pillow",
+    "plotly",
+    "pyshp",          # import shapefile
+    "scikit-learn",
+    "scipy",
+    "seaborn",
+    "shapely",
+]
+
+[dependency-groups]
+# Jupyter für alle Notebooks
+notebooks = [
+    "jupyter",
+    "notebook",
+]
+# FastAPI-Beispiel in ml/titanic/app
+web = [
+    "fastapi",
+    "pydantic",
+    "uvicorn",
+]
+# Aus der früheren requirements.txt, aber nirgends im Repository importiert: nur bei Bedarf installieren
+# (uv sync --group extras).
+extras = [
+    "line-profiler",
+    "memory-profiler",
+    "netcdf4",
+    "numexpr",
+    "pandas-datareader",
+]
+
+[tool.uv]
+package = false
+default-groups = ["notebooks", "web"]

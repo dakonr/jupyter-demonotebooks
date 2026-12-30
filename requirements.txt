@@ -1,15 +1,22 @@
-numpy
-pandas
-openpyxl
-scipy
-scikit-learn
-pillow
+# Nur für mybinder.org / repo2docker (Binder erkennt kein pyproject.toml).
+# Quelle der Wahrheit für dieses Repository ist pyproject.toml + uv.lock (siehe README.md,
+# `uv sync`). Diese Datei bündelt dieselben Top-Level-Pakete aus den Gruppen
+# "dependencies", "notebooks" und "web", damit die Binder-Links in calculate_pi/README.md
+# funktionieren. Bei Änderungen an pyproject.toml bitte hier nachziehen.
+joblib
 matplotlib
+numpy
+openpyxl
+pandas
+pillow
+plotly
+pyshp
+scikit-learn
+scipy
 seaborn
+shapely
 jupyter
 notebook
-line_profiler
-memory_profiler
-numexpr
-pandas-datareader
-netcdf4
+fastapi
+pydantic
+uvicorn

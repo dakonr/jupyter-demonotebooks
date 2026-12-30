@@ -6,11 +6,25 @@ Kartenausschnitt werden aus den Daten abgeleitet.
 
 ## Benutzung
 
+Abhängigkeiten werden zentral für das gesamte Repository verwaltet (siehe [README.md](../../README.md) im
+Repository-Root). Einmalig im Root:
+
 ```bash
-python3 -m venv .venv && .venv/bin/pip install numpy scipy matplotlib pillow shapely pyshp
-.venv/bin/python make_visuals.py                                   # fahrten.json, jüngstes Jahr, alle Farbvarianten
-.venv/bin/python make_visuals.py glut                              # nur eine Farbvariante (glut | papier)
-.venv/bin/python make_visuals.py --input andere.json --year 2025 --out out_2025
+uv sync
+```
+
+Danach aus diesem Ordner:
+
+```bash
+../../.venv/bin/python make_visuals.py                             # fahrten.json, jüngstes Jahr, alle Farbvarianten
+../../.venv/bin/python make_visuals.py glut                        # nur eine Farbvariante (glut | papier)
+../../.venv/bin/python make_visuals.py --input andere.json --year 2025 --out out_2025
+```
+
+Oder, nach `uv sync` im Root, über `uv run` von überall im Repository:
+
+```bash
+uv run --project /pfad/zum/repo python visuals/train_travel_2026/make_visuals.py
 ```
 
 Weitere Optionen: `--config none|PFAD`, `--map-radius-km N`, `--timezone ZONE`, `--poster-theme NAME`.
