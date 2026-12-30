@@ -2,7 +2,7 @@
 
 Aufruf (aus diesem Ordner):
     .venv/bin/python make_visuals.py              # alle Farbvarianten
-    .venv/bin/python make_visuals.py glut         # nur eine Variante (glut | neon | papier)
+    .venv/bin/python make_visuals.py glut         # nur eine Variante (glut | papier)
 
 Ausgabe: out/<variante>/{post,story,wide}/*.png
     post  = 4:5   (2160x2700)  Instagram/LinkedIn Feed
@@ -50,10 +50,6 @@ THEMES = {
     "glut": dict(bg="#0a0e1a", land="#131a2c", border="#2a3550", text="#f2f4fa", muted="#8c96b3",
                  accent="#ffb43c", bar="#d1307f", bar_hi="#ffb43c", bar2="#7a1fa2",
                  heat=["#2b0a5e", "#7a1fa2", "#d1307f", "#ff6b35", "#ffb43c", "#fff3c4"]),
-    # dunkel, kühl: Indigo -> Blau -> Cyan -> Weiß (wirkt wie Nachtkarte)
-    "neon": dict(bg="#070b14", land="#0f1626", border="#25314d", text="#eef6ff", muted="#7f90b0",
-                 accent="#3df5d0", bar="#2f7bff", bar_hi="#3df5d0", bar2="#6a4cff",
-                 heat=["#1a1060", "#2a3fd0", "#1e90ff", "#22d3ee", "#7dfbe0", "#f0fffd"]),
     # hell, Papier-Look: Gelb -> Orange -> Rot -> Dunkelviolett
     "papier": dict(bg="#f6f1e7", land="#ebe4d4", border="#cdc3ab", text="#1c2233", muted="#7a7466",
                    accent="#d9381e", bar="#e0572f", bar_hi="#8a1538", bar2="#5a2a7a",
