@@ -905,14 +905,16 @@ def _poster_a3(trips):
     ax.tick_params(length=0)
     for sp in ax.spines.values():
         sp.set_visible(False)
-    # txt(fig, xs[0], y0 + 3.75, f"Spitzenmonat {MONTHS[pk]}: {de(km[pk])} km in {cnt[pk]} Fahrten",
-    #     fontsize=10.5, color=T["muted"])
+
+    # Zusatz-Kennzahl unter dem Monatschart
+    txt(fig, xs[0], y0 + 3.85, f"Ø {de(km.sum() / cnt.sum(), 1)} km pro Fahrt  ·  {de(km.sum() / 12, 1)} km pro Monat",
+        fontsize=10.5, color=T["muted"])
 
     # Spalte 2: Pünktlichkeit und Zugarten
     heading(xs[1], y0, "Distanz zum Erdmittelpunkt\nund zurück")
     txt(fig, xs[1], y0 + 0.7, f"{de(s['km'] / 6371 / 2, 1)}x", fontsize=48, weight="bold", color=T["accent"])
-    #txt(fig, xs[1], y0 + 1.4, "Gesamtstrecke geteilt durch den Erdradius (6 371 km)", fontsize=10.5, color=T["muted"])
-    # txt(fig, xs[1], y0 + 1.7, f"{de(s['km'])} km insgesamt gefahren", fontsize=10.5, color=T["muted"])
+    # txt(fig, xs[1], y0 + 1.45, "Hin- & Rückweg zum Erdmittelpunkt", fontsize=10.5, color=T["muted"])
+    # txt(fig, xs[1], y0 + 1.75, f"{de(s['km'])} km Gesamtstrecke", fontsize=10.5, color=T["muted"])
     heading(xs[1], y0 + 1.85, "Womit ich unterwegs war")
     types = [(shorten(TYPE_SHORT.get(n, n), 18), v) for n, v in type_counts(trips, 6)]
     ax2 = axes_in(fig, xs[1] + 1.2, y0 + 2.4, colw - 1.2, 1.35, facecolor=T["bg"])
@@ -952,11 +954,12 @@ def _poster_a3(trips):
         yy = y0 + 0.75 + len(shown) * 0.73
         txt(fig, xs[2], yy + 0.1, f"+ {rest[0]} weitere Länder · ca. {de(rest[1])} km", fontsize=12, color=T["muted"])
 
-    # Fußzeile
-    st, _ = top_stations(trips, 1)
+    # Fußzeile (nutzt longest, route, st von oben)
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
-    foot = (f"{de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof: {st[0][0]} mit {st[0][1]} Ein-/Ausstiegen")
-    txt(fig, W / 2, 16.07, shorten(foot, 150), fontsize=10.5, color=T["text"], ha="center")
+    left = (f"Autor: Daniel Konrad")
+    right = (f"Ø Verspätung: {de(s['delay_h'] * 60 / s['n'], 1)} min/Fahrt  ·  {de(s['n'] / days_in_year(), 2)} Fahrten/Tag")
+    txt(fig, m, 16.07, shorten(left, 80), fontsize=10.5, color=T["text"])
+    txt(fig, W - m, 16.07, shorten(right, 80), fontsize=10.5, color=T["text"], ha="right")
 
     d = RUN["out"] / T["name"] / "poster"
     d.mkdir(parents=True, exist_ok=True)
