@@ -843,13 +843,20 @@ def _poster_a3(trips):
     txt(fig, W - m, 1.65, f"{de(s['km'])} km", fontsize=30, weight="bold", ha="right", color=T["accent"])
 
     # Kennzahlen
-    kp = [(de(s["km"]), "Kilometer"), (f"{s['hours']:.0f}", "Stunden im Zug"), (str(s["n"]), "Fahrten"),
-          (str(s["stations"]), "Bahnhöfe & Haltestellen")]
+    longest = max(trips, key=lambda t: t["km_route"])
+    route = f"{clean(longest['from_name'])} – {clean(longest['to_name'])}"
+    kp = [
+        (f"{s['hours']:.0f}", "Stunden im Zug"),
+        (str(s["stations"]), "Bahnhöfe & Haltestellen"),
+        (f"{longest['km_route']:.0f} km", "Längste Fahrt"),
+        (f"{de(s['km'] / 6371, 1)}x", "Distanz zum Erdmittelpunkt")
+    ]
     cw = (W - 2 * m) / 4
     for i, (big, lab) in enumerate(kp):
         x = m + i * cw
         txt(fig, x, 9.95, big, fontsize=40, weight="bold", color=T["accent"] if i == 0 else T["text"])
         txt(fig, x, 10.65, lab, fontsize=13, color=T["muted"])
+    txt(fig, m + 2 * cw, 10.9, shorten(route, 26), fontsize=10, color=T["muted"])
     cv.plot([m, W - m], [11.2, 11.2], color=T["border"], lw=1)
 
     colw = (W - 2 * m - 2 * gap) / 3
@@ -922,11 +929,9 @@ def _poster_a3(trips):
         txt(fig, xs[2], yy + 0.1, f"+ {rest[0]} weitere Länder · ca. {de(rest[1])} km", fontsize=12, color=T["muted"])
 
     # Fußzeile
-    longest = max(trips, key=lambda t: t["km_route"])
     st, _ = top_stations(trips, 1)
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
-    foot = (f"Längste Fahrt: {clean(longest['from_name'])} – {clean(longest['to_name'])} ({longest['km_route']:.0f} km)"
-            f"  ·  {de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof: {st[0][0]} mit {st[0][1]} Ein-/Ausstiegen")
+    foot = (f"{de(s['km'] / 40075, 2)}x um die Erde  ·  Top-Bahnhof: {st[0][0]} mit {st[0][1]} Ein-/Ausstiegen")
     txt(fig, W / 2, 16.07, shorten(foot, 150), fontsize=10.5, color=T["text"], ha="center")
 
     d = RUN["out"] / T["name"] / "poster"
