@@ -738,23 +738,37 @@ def country_stats(trips):
     return RUN["countries"]
 
 
-EMOJI_FONT = "/System/Library/Fonts/Apple Color Emoji.ttc"
+FLAG_CACHE_DIR = HERE / "data" / "flags"
 
 
 def flag_image(code):
-    """Flaggen-Emoji (Apple Color Emoji) als zugeschnittenes RGBA-Bild, oder None ohne Emoji-Schrift/Länderkürzel."""
-    from PIL import ImageFont
+    """Lädt Länderflagge als RGBA-Bild (aus lokalem Cache oder per Download von flagcdn.com)."""
+    import urllib.request
+    from PIL import Image
+    import io
 
     if not re.fullmatch(r"[A-Z]{2}", str(code)):
         return None
+    code = code.lower()
+    cache_path = FLAG_CACHE_DIR / f"{code}.png"
+    FLAG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+    if cache_path.exists():
+        try:
+            return Image.open(cache_path).convert("RGBA")
+        except Exception:
+            cache_path.unlink(missing_ok=True)
+
+    # Download von flagcdn.com (320px Breite)
+    url = f"https://flagcdn.com/w320/{code}.png"
     try:
-        font = ImageFont.truetype(EMOJI_FONT, 160)  # Bitmap-Schrift, nur diese Größe verfügbar
-    except OSError:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            data = resp.read()
+        im = Image.open(io.BytesIO(data)).convert("RGBA")
+        im.save(cache_path)
+        return im
+    except Exception:
         return None
-    sym = "".join(chr(0x1F1E6 + ord(c) - 65) for c in code)
-    im = Image.new("RGBA", (320, 200), (0, 0, 0, 0))
-    ImageDraw.Draw(im).text((0, 0), sym, font=font, embedded_color=True)
-    return im.crop(im.getbbox())
 
 
 def split_rows(rows, max_rows):
@@ -854,13 +868,14 @@ def _poster_a3(trips):
         (f"{longest['km_route']:.0f} km", "Längste Fahrt"),
         (f"{s['punct'] * 100:.0f} %", "Pünktlichkeit")
     ]
-    cw = (W - 2 * m) / 4
+    gap_kpi = 0.25
+    cw = (W - 2 * m - 3 * gap_kpi) / 4
     for i, (big, lab) in enumerate(kp):
-        x = m + i * cw
+        x = m + i * (cw + gap_kpi)
         txt(fig, x, 9.95, big, fontsize=40, weight="bold", color=T["accent"] if i == 0 else T["text"])
         txt(fig, x, 10.65, lab, fontsize=13, color=T["muted"])
-    txt(fig, m + 2 * cw, 10.9, shorten(route, 26), fontsize=10, color=T["muted"])
-    txt(fig, m + cw, 10.9, shorten(f"Top-Bahnhof: {top_station}", 26), fontsize=10, color=T["muted"])
+    txt(fig, m + 2 * (cw + gap_kpi), 10.9, shorten(route, 26), fontsize=10, color=T["muted"])
+    txt(fig, m + cw + gap_kpi, 10.9, shorten(f"Top-Bahnhof: {top_station}", 26), fontsize=10, color=T["muted"])
     cv.plot([m, W - m], [11.2, 11.2], color=T["border"], lw=1)
 
     colw = (W - 2 * m - 2 * gap) / 3
@@ -894,7 +909,7 @@ def _poster_a3(trips):
     #     fontsize=10.5, color=T["muted"])
 
     # Spalte 2: Pünktlichkeit und Zugarten
-    heading(xs[1], y0, "Zum Erdmittelpunkt\nund zurück")
+    heading(xs[1], y0, "Distanz zum Erdmittelpunkt\nund zurück")
     txt(fig, xs[1], y0 + 0.7, f"{de(s['km'] / 6371 / 2, 1)}x", fontsize=48, weight="bold", color=T["accent"])
     #txt(fig, xs[1], y0 + 1.4, "Gesamtstrecke geteilt durch den Erdradius (6 371 km)", fontsize=10.5, color=T["muted"])
     # txt(fig, xs[1], y0 + 1.7, f"{de(s['km'])} km insgesamt gefahren", fontsize=10.5, color=T["muted"])
@@ -920,8 +935,13 @@ def _poster_a3(trips):
         yy = y0 + 0.75 + i * 0.73
         flag = flag_image(code)
         if flag is not None:
-            fw = 0.72
+            fw = 0.60  # etwas kleiner
             fh = fw * flag.height / flag.width
+            # Weißer Rahmen hinter der Flagge
+            pad = 0.025
+            cv.add_patch(plt.Rectangle((xs[2] - pad, yy + (0.6 - fh) / 2 - pad),
+                                       fw + 2 * pad, fh + 2 * pad,
+                                       facecolor="white", edgecolor="none", zorder=4))
             fa = axes_in(fig, xs[2], yy + (0.6 - fh) / 2, fw, fh)
             fa.imshow(np.asarray(flag), interpolation="lanczos")
             fa.axis("off")
