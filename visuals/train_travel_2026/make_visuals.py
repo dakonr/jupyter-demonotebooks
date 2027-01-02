@@ -479,7 +479,7 @@ def place_labels(fig, ax, stations, font, scale, keepouts=()):
     placed = []
 
     def put(short, px, la, dx, dy, ha):
-        return ax.text(px + dx * scale, la + dy * scale, short, color=T["text"], fontsize=font, weight="bold",
+        return ax.text(px + dx * scale, la + dy * scale, short, color=T["text"], fontsize=font,
                        ha=ha, zorder=6, path_effects=[pe.withStroke(linewidth=4, foreground=T["bg"])])
 
     for i, (short, px, la) in enumerate(stations):
@@ -853,7 +853,6 @@ def _poster_a3(trips):
     # Kopf
     txt(fig, m, 0.65, KICKER, color=T["accent"], fontsize=26, weight="bold")
     txt(fig, m - 0.05, 1.0, str(RUN["year"]), fontsize=110, weight="bold")
-    # txt(fig, W - m, 0.7, "Heatmap meiner Bahnstrecken", color=T["muted"], fontsize=15, ha="right")
     txt(fig, W - m, 1.1, f"{s['n']} Fahrten", fontsize=30, weight="bold", ha="right")
     txt(fig, W - m, 1.65, f"{de(s['km'])} km", fontsize=30, weight="bold", ha="right", color=T["accent"])
 
@@ -941,10 +940,10 @@ def _poster_a3(trips):
             fh = fw * flag.height / flag.width
             # Weißer Rahmen hinter der Flagge
             pad = 0.025
-            cv.add_patch(plt.Rectangle((xs[2] - pad, yy + (0.6 - fh) / 2 - pad),
+            cv.add_patch(plt.Rectangle((xs[2] - pad, yy + (0.5 - fh) / 2 - pad),
                                        fw + 2 * pad, fh + 2 * pad,
                                        facecolor=T["muted"], edgecolor="none", zorder=4))
-            fa = axes_in(fig, xs[2], yy + (0.6 - fh) / 2, fw, fh)
+            fa = axes_in(fig, xs[2], yy + (0.5 - fh) / 2, fw, fh)
             fa.imshow(np.asarray(flag), interpolation="lanczos")
             fa.axis("off")
         txt(fig, xs[2] + 0.95, yy - 0.02, shorten(name, 22), fontsize=16, weight="bold")
