@@ -639,7 +639,8 @@ def month_card(trips, size, folder):
     pk = int(km.argmax())
     fig = new_fig(size)
     header(fig, "Kilometer pro Monat",
-           sub=f"Spitzenmonat: {MONTHS[pk]} mit {de(km[pk])} km in {cnt[pk]} Fahrten")
+           sub=f"Spitzenmonat: {MONTHS[pk]} mit {de(km[pk])} km in {cnt[pk]} Fahrten"
+           )
     ax = axes_in(fig, 1.7, 3.1, W - 2.3, H - 3.1 - 0.9, facecolor=T["bg"])
     y = np.arange(12)[::-1]
     ax.barh(y, km, color=[T["bar_hi"] if i == pk else T["bar"] for i in range(12)], height=0.68)
@@ -845,11 +846,13 @@ def _poster_a3(trips):
     # Kennzahlen
     longest = max(trips, key=lambda t: t["km_route"])
     route = f"{clean(longest['from_name'])} – {clean(longest['to_name'])}"
+    st, _ = top_stations(trips, 1)
+    top_station = st[0][0]
     kp = [
         (f"{s['hours']:.0f}", "Stunden im Zug"),
         (str(s["stations"]), "Bahnhöfe & Haltestellen"),
         (f"{longest['km_route']:.0f} km", "Längste Fahrt"),
-        (f"{de(s['km'] / 6371, 1)}x", "Distanz zum Erdmittelpunkt")
+        (f"{s['punct'] * 100:.0f} %", "Pünktlichkeit")
     ]
     cw = (W - 2 * m) / 4
     for i, (big, lab) in enumerate(kp):
@@ -857,6 +860,7 @@ def _poster_a3(trips):
         txt(fig, x, 9.95, big, fontsize=40, weight="bold", color=T["accent"] if i == 0 else T["text"])
         txt(fig, x, 10.65, lab, fontsize=13, color=T["muted"])
     txt(fig, m + 2 * cw, 10.9, shorten(route, 26), fontsize=10, color=T["muted"])
+    txt(fig, m + cw, 10.9, shorten(f"Top-Bahnhof: {top_station}", 26), fontsize=10, color=T["muted"])
     cv.plot([m, W - m], [11.2, 11.2], color=T["border"], lw=1)
 
     colw = (W - 2 * m - 2 * gap) / 3
@@ -886,17 +890,17 @@ def _poster_a3(trips):
     ax.tick_params(length=0)
     for sp in ax.spines.values():
         sp.set_visible(False)
-    txt(fig, xs[0], y0 + 3.75, f"Spitzenmonat {MONTHS[pk]}: {de(km[pk])} km in {cnt[pk]} Fahrten",
-        fontsize=10.5, color=T["muted"])
+    # txt(fig, xs[0], y0 + 3.75, f"Spitzenmonat {MONTHS[pk]}: {de(km[pk])} km in {cnt[pk]} Fahrten",
+    #     fontsize=10.5, color=T["muted"])
 
     # Spalte 2: Pünktlichkeit und Zugarten
-    heading(xs[1], y0, "Pünktlichkeit")
-    txt(fig, xs[1], y0 + 0.6, f"{s['punct'] * 100:.0f} %", fontsize=48, weight="bold", color=T["accent"])
-    txt(fig, xs[1], y0 + 1.4, "pünktlich angekommen (unter 6 min Verspätung)", fontsize=10.5, color=T["muted"])
-    txt(fig, xs[1], y0 + 1.7, f"{de(s['delay_h'])} Stunden Verspätung gesamt", fontsize=10.5, color=T["muted"])
-    heading(xs[1], y0 + 2.15, "Womit ich unterwegs war")
+    heading(xs[1], y0, "Zum Erdmittelpunkt\nund zurück")
+    txt(fig, xs[1], y0 + 0.7, f"{de(s['km'] / 6371 / 2, 1)}x", fontsize=48, weight="bold", color=T["accent"])
+    #txt(fig, xs[1], y0 + 1.4, "Gesamtstrecke geteilt durch den Erdradius (6 371 km)", fontsize=10.5, color=T["muted"])
+    # txt(fig, xs[1], y0 + 1.7, f"{de(s['km'])} km insgesamt gefahren", fontsize=10.5, color=T["muted"])
+    heading(xs[1], y0 + 1.85, "Womit ich unterwegs war")
     types = [(shorten(TYPE_SHORT.get(n, n), 18), v) for n, v in type_counts(trips, 6)]
-    ax2 = axes_in(fig, xs[1] + 1.2, y0 + 2.8, colw - 1.2, 1.35, facecolor=T["bg"])
+    ax2 = axes_in(fig, xs[1] + 1.2, y0 + 2.4, colw - 1.2, 1.35, facecolor=T["bg"])
     y2 = np.arange(len(types))[::-1]
     ax2.barh(y2, [v for _, v in types], color=T["bar2"], height=0.64)
     for yi, (nm, v) in zip(y2, types):
