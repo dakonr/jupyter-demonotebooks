@@ -1,4 +1,4 @@
-# Bericht: Mein Bahnjahr 2026 als A3-Poster
+# Mein Bahnjahr 2026 als A3-Poster
 
 ## Abgabe
 
@@ -32,7 +32,7 @@ bereiste Länder.
 | PyShp 3.2 / Shapely 2.2           | Einlesen der Natural-Earth-Shapefiles bzw. geometrische Zuordnung von Streckenpunkten zu Ländern |
 | Apple Color Emoji (Systemschrift) | Flaggensymbole in der Länderübersicht                                                            |
 
-## Methodik (Kurzfassung)
+## Methodik
 
 Das Skript leitet Jahr, Kartenausschnitt, hervorgehobene Bahnhöfe und bereiste Länder automatisch aus den Daten
 ab (keine für diesen Datensatz hartcodierte Logik). Für die Heatmap wird je Fahrt nur der tatsächlich gefahrene
