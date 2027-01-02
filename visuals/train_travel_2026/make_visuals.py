@@ -874,8 +874,10 @@ def _poster_a3(trips):
         x = m + i * (cw + gap_kpi)
         txt(fig, x, 9.95, big, fontsize=40, weight="bold", color=T["accent"] if i == 0 else T["text"])
         txt(fig, x, 10.65, lab, fontsize=13, color=T["muted"])
-    txt(fig, m + 2 * (cw + gap_kpi), 10.9, shorten(route, 26), fontsize=10, color=T["muted"])
-    txt(fig, m + cw + gap_kpi, 10.9, shorten(f"Top-Bahnhof: {top_station}", 26), fontsize=10, color=T["muted"])
+    txt(fig, m + 2 * (cw + gap_kpi), 10.9, shorten(route, 26), fontsize=11, color=T["muted"])
+    txt(fig, m + cw + gap_kpi, 10.9, shorten(f"Top-Bahnhof: {top_station}", 26), fontsize=11, color=T["muted"])
+    # Erklärtext für Pünktlichkeit (4. Spalte)
+    txt(fig, m + 3 * (cw + gap_kpi) + 0.97, 10.9, "unter 6 Minuten Verspätung", fontsize=11, color=T["muted"], ha="center")
     cv.plot([m, W - m], [11.2, 11.2], color=T["border"], lw=1)
 
     colw = (W - 2 * m - 2 * gap) / 3
@@ -897,7 +899,7 @@ def _poster_a3(trips):
     y = np.arange(12)[::-1]
     ax.barh(y, km, color=[T["bar_hi"] if i == pk else T["bar"] for i in range(12)], height=0.7)
     for yi, k in zip(y, km):
-        ax.text(k + km.max() * 0.02, yi, de(k), va="center", color=T["text"], fontsize=10, weight="bold")
+        ax.text(k + km.max() * 0.02, yi, de(k), va="center", color=T["text"], fontsize=11, weight="bold")
     ax.set_yticks(y)
     ax.set_yticklabels([mo[:3] for mo in MONTHS], color=T["text"], fontsize=11, weight="bold")
     ax.set_xlim(0, km.max() * 1.25)
@@ -907,14 +909,12 @@ def _poster_a3(trips):
         sp.set_visible(False)
 
     # Zusatz-Kennzahl unter dem Monatschart
-    txt(fig, xs[0], y0 + 3.85, f"Ø {de(km.sum() / cnt.sum(), 1)} km pro Fahrt  ·  {de(km.sum() / 12, 1)} km pro Monat",
-        fontsize=10.5, color=T["muted"])
+    txt(fig, xs[0], y0 + 3.75, f"Ø {de(km.sum() / cnt.sum(), 1)} km pro Fahrt\nØ {de(km.sum() / 12, 1)} km pro Monat",
+        fontsize=11, color=T["muted"])
 
     # Spalte 2: Pünktlichkeit und Zugarten
     heading(xs[1], y0, "Distanz zum Erdmittelpunkt\nund zurück")
-    txt(fig, xs[1], y0 + 0.7, f"{de(s['km'] / 6371 / 2, 1)}x", fontsize=48, weight="bold", color=T["accent"])
-    # txt(fig, xs[1], y0 + 1.45, "Hin- & Rückweg zum Erdmittelpunkt", fontsize=10.5, color=T["muted"])
-    # txt(fig, xs[1], y0 + 1.75, f"{de(s['km'])} km Gesamtstrecke", fontsize=10.5, color=T["muted"])
+    txt(fig, xs[1], y0 + 0.7, f"{de(s['km'] / 6371 / 2, 1)} x", fontsize=48, weight="bold", color=T["accent"])
     heading(xs[1], y0 + 1.85, "Womit ich unterwegs war")
     types = [(shorten(TYPE_SHORT.get(n, n), 18), v) for n, v in type_counts(trips, 6)]
     ax2 = axes_in(fig, xs[1] + 1.2, y0 + 2.4, colw - 1.2, 1.35, facecolor=T["bg"])
@@ -923,7 +923,7 @@ def _poster_a3(trips):
     for yi, (nm, v) in zip(y2, types):
         ax2.text(v + types[0][1] * 0.03, yi, str(v), va="center", color=T["text"], fontsize=11, weight="bold")
     ax2.set_yticks(y2)
-    ax2.set_yticklabels([n for n, _ in types], color=T["text"], fontsize=10.5, weight="bold")
+    ax2.set_yticklabels([n for n, _ in types], color=T["text"], fontsize=11, weight="bold")
     ax2.set_xlim(0, types[0][1] * 1.2)
     ax2.set_xticks([])
     ax2.tick_params(length=0)
@@ -943,7 +943,7 @@ def _poster_a3(trips):
             pad = 0.025
             cv.add_patch(plt.Rectangle((xs[2] - pad, yy + (0.6 - fh) / 2 - pad),
                                        fw + 2 * pad, fh + 2 * pad,
-                                       facecolor="white", edgecolor="none", zorder=4))
+                                       facecolor=T["muted"], edgecolor="none", zorder=4))
             fa = axes_in(fig, xs[2], yy + (0.6 - fh) / 2, fw, fh)
             fa.imshow(np.asarray(flag), interpolation="lanczos")
             fa.axis("off")
@@ -956,10 +956,10 @@ def _poster_a3(trips):
 
     # Fußzeile (nutzt longest, route, st von oben)
     cv.plot([m, W - m], [15.95, 15.95], color=T["border"], lw=1)
-    left = (f"Autor: Daniel Konrad")
+    left = (f"Autor: Daniel Konrad  ·  Datenquelle: Travelynx, eigene Datenerhebung")
     right = (f"Ø Verspätung: {de(s['delay_h'] * 60 / s['n'], 1)} min/Fahrt  ·  {de(s['n'] / days_in_year(), 2)} Fahrten/Tag")
-    txt(fig, m, 16.07, shorten(left, 80), fontsize=10.5, color=T["text"])
-    txt(fig, W - m, 16.07, shorten(right, 80), fontsize=10.5, color=T["text"], ha="right")
+    txt(fig, m, 16.07, shorten(left, 80), fontsize=11, color=T["text"])
+    txt(fig, W - m, 16.07, shorten(right, 80), fontsize=11, color=T["text"], ha="right")
 
     d = RUN["out"] / T["name"] / "poster"
     d.mkdir(parents=True, exist_ok=True)
